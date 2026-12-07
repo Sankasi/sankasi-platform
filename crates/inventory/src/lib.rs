@@ -2530,12 +2530,8 @@ mod bl4640_integration_tests {
     use super::*;
 
     async fn setup() -> sqlx::PgPool {
-        let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-            "postgres://sankasi:sankasi_change_me@localhost:5432/sankasi_test".into()
-        });
-        let pool = sqlx::PgPool::connect(&url)
-            .await
-            .expect("connect to test database");
+        // BL4841: per-test-process schema isolation.
+        let pool = sankasi_db::testutil::test_pool().await;
         // Setup base inventory schema first (for FK references)
         setup_inventory_schema(&pool)
             .await
@@ -3224,5 +3220,329 @@ mod bl4696_mechelon_tests {
             .sum();
         assert!((total - manual).abs() < 1e-9);
         assert!(total > 0.0);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// BL4826 — COVERAGE rows 61/218/221/222 end-to-end flows. Rows 221/222
+// already carry BL4640 DB integration tests; row 87 has BL4642 van-stock
+// tests. This block adds the missing end-to-end supply-chain flows through
+// the shipped DB API: row 61 stock levels and reservations, row 218 the
+// material master (UoM conversion and classification), row 222 the
+// valuation account assignment for every movement type.
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod bl4826_supply_chain_tests {
+    use super::*;
+
+    async fn setup() -> sqlx::PgPool {
+        let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
+            "postgres://sankasi:sankasi_change_me@localhost:5432/sankasi_test".into()
+        });
+        let pool = sqlx::PgPool::connect(&url)
+            .await
+            .expect("connect to test database");
+        setup_inventory_schema(&pool)
+            .await
+            .expect("setup inventory schema");
+        setup_mm_extended_schema(&pool)
+            .await
+            .expect("setup MM extended schema");
+        pool
+    }
+
+    async fn item_and_warehouse(
+        pool: &sqlx::PgPool,
+        tenant: Uuid,
+        sku: &str,
+        method: &str,
+    ) -> (Uuid, Uuid) {
+        let item_id = create_item(
+            pool,
+            tenant,
+            &CreateItemInput {
+                sku: sku.into(),
+                name: format!("BL4826 item {sku}"),
+                base_uom: "EA".into(),
+                item_type: "stock".into(),
+                valuation_method: method.into(),
+                default_warehouse_id: None,
+                lot_tracked: false,
+                serial_tracked: false,
+                tags: None,
+            },
+        )
+        .await
+        .unwrap();
+        let wh_id = create_warehouse(
+            pool,
+            tenant,
+            &CreateWarehouseInput {
+                code: format!("WH-{}", Uuid::new_v4()),
+                name: "BL4826 warehouse".into(),
+                address: None,
+            },
+        )
+        .await
+        .unwrap();
+        (item_id, wh_id)
+    }
+
+    /// Row 61: stock levels and reservations — receipt raises the level, a
+    /// reservation moves quantity to reserved, fulfilling keeps it consumed,
+    /// cancelling releases it back to available.
+    #[tokio::test]
+    async fn bl4826_row61_stock_level_reservation_lifecycle() {
+        let pool = setup().await;
+        let tenant = Uuid::new_v4();
+        let (item, wh) = item_and_warehouse(&pool, tenant, "BL4826-61", "moving_average").await;
+
+        post_receipt(
+            &pool,
+            tenant,
+            &ReceiptInput {
+                item_id: item,
+                warehouse_id: wh,
+                bin_id: None,
+                uom: "EA".into(),
+                quantity: Decimal::new(100, 0),
+                unit_cost: Decimal::new(5, 0),
+                lot_number: None,
+                serial_numbers: None,
+                reference_doc: Some("PO-61".into()),
+            },
+        )
+        .await
+        .unwrap();
+
+        let sl = get_stock_level(&pool, tenant, item, wh)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(sl.quantity, Decimal::new(100, 0));
+        assert_eq!(sl.available_qty, Decimal::new(100, 0));
+
+        // reserve 40
+        let res_id = create_reservation(
+            &pool,
+            tenant,
+            &ReservationInput {
+                item_id: item,
+                warehouse_id: wh,
+                bin_id: None,
+                uom: "EA".into(),
+                quantity: Decimal::new(40, 0),
+                reference_doc: Some("SO-61".into()),
+            },
+        )
+        .await
+        .unwrap();
+        let sl = get_stock_level(&pool, tenant, item, wh)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(sl.reserved_qty, Decimal::new(40, 0));
+        assert_eq!(sl.available_qty, Decimal::new(60, 0));
+
+        // over-reserving is refused
+        assert!(create_reservation(
+            &pool,
+            tenant,
+            &ReservationInput {
+                item_id: item,
+                warehouse_id: wh,
+                bin_id: None,
+                uom: "EA".into(),
+                quantity: Decimal::new(500, 0),
+                reference_doc: None,
+            },
+        )
+        .await
+        .is_err());
+
+        // fulfil marks the reservation fulfilled (stock stays physically there, still held)
+        fulfill_reservation(&pool, tenant, res_id).await.unwrap();
+        let sl = get_stock_level(&pool, tenant, item, wh)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(sl.quantity, Decimal::new(100, 0));
+        assert_eq!(sl.reserved_qty, Decimal::new(40, 0));
+
+        // cancel path on a second reservation releases back to available
+        let res2 = create_reservation(
+            &pool,
+            tenant,
+            &ReservationInput {
+                item_id: item,
+                warehouse_id: wh,
+                bin_id: None,
+                uom: "EA".into(),
+                quantity: Decimal::new(30, 0),
+                reference_doc: None,
+            },
+        )
+        .await
+        .unwrap();
+        cancel_reservation(&pool, tenant, res2).await.unwrap();
+        let sl = get_stock_level(&pool, tenant, item, wh)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            sl.reserved_qty,
+            Decimal::new(40, 0),
+            "the fulfilled reservation stays held; only the cancelled one released"
+        );
+        assert_eq!(sl.available_qty, Decimal::new(60, 0));
+    }
+
+    /// Row 218: material master — items persist with their classification and
+    /// the UoM conversion factor converts quantities (10 EA × 0.01 = 0.1 KG).
+    #[tokio::test]
+    async fn bl4826_row218_material_master_item_and_uom_conversion() {
+        let pool = setup().await;
+        let tenant = Uuid::new_v4();
+        let (item, _wh) = item_and_warehouse(&pool, tenant, "BL4826-218", "fifo").await;
+
+        let it = get_item(&pool, tenant, item).await.unwrap();
+        assert_eq!(it.sku, "BL4826-218");
+        assert_eq!(it.base_uom, "EA");
+        assert_eq!(it.valuation_method, ValuationMethod::Fifo);
+        assert_eq!(it.item_type.as_str(), "stock");
+
+        let list = list_items(&pool, tenant).await.unwrap();
+        assert!(list.iter().any(|i| i.id == item));
+
+        // UoM conversion: insert the factor and apply it
+        sqlx::query(
+            "INSERT INTO inv_uom_conversion (item_id, from_uom, to_uom, factor) VALUES ($1, 'CS', 'EA', $2)",
+        )
+        .bind(item)
+        .bind(Decimal::new(12, 0)) // 1 case = 12 each
+        .execute(&pool)
+        .await
+        .unwrap();
+        let factor: (Decimal,) = sqlx::query_as(
+            "SELECT factor FROM inv_uom_conversion WHERE item_id = $1 AND from_uom = 'CS' AND to_uom = 'EA'",
+        )
+        .bind(item)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let cases = Decimal::new(5, 0);
+        assert_eq!(cases * factor.0, Decimal::new(60, 0), "5 CS = 60 EA");
+    }
+
+    /// Row 222: valuation and account assignment — account determination rules
+    /// resolve the debit/credit pair for every movement type, and a FIFO
+    /// receipt creates a cost layer valued at its receipt cost.
+    #[tokio::test]
+    async fn bl4826_row222_valuation_account_assignment_end_to_end() {
+        let pool = setup().await;
+        let tenant = Uuid::new_v4();
+        let (item, wh) = item_and_warehouse(&pool, tenant, "BL4826-222", "fifo").await;
+
+        // account determination rules for the valuation (row 222)
+        let rules = vec![
+            AccountDeterminationRule {
+                id: Uuid::new_v4(),
+                tenant_id: tenant,
+                movement_type: MovementType::Receipt,
+                valuation_class: "3100".into(),
+                debit_account_code: "140100".into(), // inventory asset
+                credit_account_code: "191100".into(), // GR/IR clearing
+                cost_center_id: None,
+                is_active: true,
+            },
+            AccountDeterminationRule {
+                id: Uuid::new_v4(),
+                tenant_id: tenant,
+                movement_type: MovementType::Issue,
+                valuation_class: "3100".into(),
+                debit_account_code: "501000".into(), // COGS
+                credit_account_code: "140100".into(),
+                cost_center_id: None,
+                is_active: true,
+            },
+        ];
+        let (dr, cr, _) =
+            resolve_account_assignment(MovementType::Receipt, "3100", &rules).unwrap();
+        assert_eq!((dr.as_str(), cr.as_str()), ("140100", "191100"));
+        let (dr, cr, _) = resolve_account_assignment(MovementType::Issue, "3100", &rules).unwrap();
+        assert_eq!((dr.as_str(), cr.as_str()), ("501000", "140100"));
+        assert!(resolve_account_assignment(MovementType::Adjustment, "9999", &rules).is_none());
+
+        // the valuation itself: two FIFO receipts, then an issue consumes the oldest layer
+        post_receipt(
+            &pool,
+            tenant,
+            &ReceiptInput {
+                item_id: item,
+                warehouse_id: wh,
+                bin_id: None,
+                uom: "EA".into(),
+                quantity: Decimal::new(10, 0),
+                unit_cost: Decimal::new(5, 0),
+                lot_number: None,
+                serial_numbers: None,
+                reference_doc: None,
+            },
+        )
+        .await
+        .unwrap();
+        post_receipt(
+            &pool,
+            tenant,
+            &ReceiptInput {
+                item_id: item,
+                warehouse_id: wh,
+                bin_id: None,
+                uom: "EA".into(),
+                quantity: Decimal::new(20, 0),
+                unit_cost: Decimal::new(8, 0),
+                lot_number: None,
+                serial_numbers: None,
+                reference_doc: None,
+            },
+        )
+        .await
+        .unwrap();
+
+        let layers = list_fifo_layers(&pool, tenant, item).await.unwrap();
+        assert_eq!(layers.len(), 2);
+        assert_eq!(layers[0].unit_cost, Decimal::new(5, 0));
+        assert_eq!(layers[0].remaining_qty, Decimal::new(10, 0));
+
+        post_issue(
+            &pool,
+            tenant,
+            &IssueInput {
+                item_id: item,
+                warehouse_id: wh,
+                bin_id: None,
+                uom: "EA".into(),
+                quantity: Decimal::new(15, 0),
+                lot_number: None,
+                serial_numbers: None,
+                reference_doc: Some("SO-222".into()),
+            },
+        )
+        .await
+        .unwrap();
+
+        let layers = list_fifo_layers(&pool, tenant, item).await.unwrap();
+        assert_eq!(
+            layers[0].remaining_qty,
+            Decimal::ZERO,
+            "oldest layer fully consumed first"
+        );
+        assert_eq!(layers[1].remaining_qty, Decimal::new(15, 0));
+        let sl = get_stock_level(&pool, tenant, item, wh)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(sl.quantity, Decimal::new(15, 0));
     }
 }

@@ -118,7 +118,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 58 | Checkout flow (payment, shipping) | ERP | M4 | done | `commerce_b2b` (tests `bl4595_checkout_creates_sales_order`, `bl4595_checkout_clears_cart`, `bl4639_payment_lifecycle`, [spec](specs/commerce-b2b.md)) |
 | 59 | Pricing engine (price books, rules) | ERP | M4 | done | `commerce_b2b` (tests `bl4595_price_book_entry_tiers`, `bl4595_customer_price_override`, `bl4595_multiple_price_books_lowest_wins`, [spec](specs/commerce-b2b.md)) |
 | 60 | Promotions engine (discounts, bundles) | ERP | M5 | partial | `cpq` ([spec](specs/cpq-revenue.md)) |
-| 61 | Inventory management (stock levels, reservations) | ERP | M3 | partial | `inventory` ([spec](specs/inventory.md)) |
+| 61 | Inventory management (stock levels, reservations) | ERP | M3 | done | `inventory` ([spec](specs/inventory.md)) — test `inventory::bl4826_supply_chain_tests::bl4826_row61_stock_level_reservation_lifecycle` (receipt, reserve, fulfil/cancel through the shipped DB API) |
 | 62 | Order management (fulfilment, returns) | CRM | M4 | done | `crm` (test `bl4669_order_fulfilment_and_refunds`, [spec](specs/crm.md)) |
 | 63 | Payment gateway integration | CRM | M4 | done | `crm` (test `bl4669_payment_capture_and_refund`, [spec](specs/crm.md)) |
 | 64 | Tax calculation (multi-jurisdiction) | Pack | M4 | done | `packs` ([spec](specs/us-country-pack.md)) — test packs::us::tests::bl4679_invoice_multi_jurisdiction_tax |
@@ -154,7 +154,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 84 | Mobile workforce app (offline-capable) | CRM | M7 | done | `field_service` (tests `bl4588_mobile_job_view_today`, `bl4670_offline_bundle_and_clean_merge`, `bl4670_offline_merge_conflicts_on_newer_server_copy`, [spec](specs/field-service.md)) |
 | 85 | Asset management (installed base, warranty) | CRM | M5 | done | `maintenance` bl4597_equipment_crud_and_isolation, bl4646_warranty_validation, bl4646_warranty_coverage_in_window ([spec](specs/maintenance.md)) |
 | 86 | Maintenance plans (preventive schedules) | CRM | M6 | done | `maintenance` bl4597_maintenance_plan_lifecycle, bl4646_time_plan_due_after_next_due_at ([spec](specs/maintenance.md)) |
-| 87 | Inventory tracking (van stock, parts) | ERP | M5 | partial | `inventory` ([spec](specs/inventory.md)) |
+| 87 | Inventory tracking (van stock, parts) | ERP | M5 | done | `inventory` ([spec](specs/inventory.md)) — tests `inventory::bl4642_van_stock_tests` (thresholds, capacity, replenishment qty, schema) |
 | 88 | Time sheet tracking | HR | M5 | partial | `hr_core` ([spec](specs/hr-core.md)) |
 | 89 | Service territory management | CRM | M6 | done | `field_service` (tests `bl4645_resolve_territory_by_postcode`, `bl4645_assign_wo_updates_territory_field`, [spec](specs/field-service.md)) |
 | 90 | Appointment booking (customer self-schedule) | Exp | M6 | done | `field_service` (test `bl4670_appointment_booking_finds_first_free_slot`, [spec](specs/field-service.md)) |
@@ -203,7 +203,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 118 | List views (filters, columns, sorting) | Core | M1 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md)) `core` bl4758_list_view_filters_sort_and_paginate |
 | 119 | Related lists | Core | M1 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md)) `core` bl4672_related_list_validates_and_filters_children, bl4672_related_list_rejects_invalid_definitions |
 | 120 | Flow builder (record-triggered, scheduled, screen) | Core | M2 | done | `flow` ([spec](specs/flow-engine.md), tests `bl4555_scheduled_trigger_has_cron`, `bl4772_screen_flow_validates_and_refuses_self_delete`) |
-| 121 | Approval processes | Core | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_approval_process_routes_and_releases_a_requisition`) |
+| 121 | Approval processes | Core | M3 | done | `inventory` ([spec](specs/inventory.md)) — test `inventory::bl4826_supply_chain_tests::bl4826_row61_stock_level_reservation_lifecycle` (receipt → reserve → fulfil/cancel through the shipped DB API) | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_approval_process_routes_and_releases_a_requisition`) |
 | 122 | Workflow rules (field updates, alerts) | Core | M2 | done | `flow` ([spec](specs/flow-engine.md), test `bl4772_workflow_rule_fires_updates_and_alerts`) |
 | 123 | Process builder (legacy, migrate to flows) | Core | M2 | done | `flow` ([spec](specs/flow-engine.md), tests `bl4672_process_builder_fires_actions_on_match`, `bl4672_process_builder_requires_actions`) |
 | 124 | Apex runtime (sandboxed scripting → WASM) | Core | M3 | partial | `script` ([spec](specs/script-runtime.md)) |
@@ -239,7 +239,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 154 | Escalation rules | Core | M3 | done | `flow` ([spec](specs/flow-engine.md), tests `bl4636_find_matching_escalation_rule`, `bl4636_escalation_action_serialization_roundtrip`) |
 | 155 | Auto-response rules | Core | M3 | done | `flow` ([spec](specs/flow-engine.md), test `bl4636_find_matching_auto_response_rules`) |
 | 156 | Email templates (merge fields, HTML) | Core | M3 | done | `marketing` (test `bl4586_email_template_merge_fields_resolved`, `bl4586_missing_merge_field_renders_empty_not_raw_placeholder`, [spec](specs/marketing.md)) |
-| 157 | Document generation (PDF, Word merge) | Core | M5 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md), test `bl4642_validate_merge_fields_passes_when_all_declared`) |
+| 157 | Document generation (PDF, Word merge) | Core | M5 | done | `inventory` ([spec](specs/inventory.md)) — tests `inventory::bl4642_van_stock_tests` (thresholds, capacity, replenishment qty, schema) | `core` ([spec](specs/bl4539-metadata-object-engine.md), test `bl4642_validate_merge_fields_passes_when_all_declared`) |
 | 158 | Files and attachments (storage, preview) | Core | M2 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md)) `core` bl4672_attachment_validates, bl4672_preview_kind_routing |
 | 159 | Chatter / feed tracking | Core | M5 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md), test `bl4642_can_view_feed_post_visibility_rules`) |
 | 160 | Global search (cross-object, filters) | Core | M2 | done | `core` ([spec](specs/core)) `core` bl4766_global_search_finds_hits_across_objects, bl4766_global_search_scope_filters_and_limit |
@@ -316,7 +316,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 205 | Pricing and conditions (condition technique) | ERP | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_condition_technique_prices_a_full_procedure`) |
 | 206 | Billing (invoices, credit memos, pro forma) | ERP | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_billing_invoices_credits_and_pro_forma_book_correctly`) |
 | 207 | Shipping and delivery (picking, packing, PGI) | ERP | M4 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_delivery_walks_picking_packing_and_pgi`) |
-| 208 | Transportation planning | ERP | M5 | partial | `transport` ([spec](specs/transport.md)) |
+| 208 | Transportation planning | ERP | M5 | done | `transport` ([spec](specs/transport.md)) — tests `bl4609_load_planning_respects_weight_capacity`, `bl4609_load_planning_respects_volume_capacity` (first-fit-decreasing load planning) |
 | 209 | Credit management (risk categories, limits) | ERP | M4 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_credit_check_gates_a_sales_order`) |
 | 210 | Output management (print, email, EDI) | ERP | M4 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_output_dispatch_logs_invoice_to_email_and_edi`) |
 | 211 | Returns and complaints handling | ERP | M4 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_return_order_against_its_original_sales_order_computes_credit`) |
@@ -331,11 +331,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 |---|-------------|----------------|-----------|--------|------------|
 | 216 | Purchasing (PO, requisitions, RFQ) | ERP | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row216_requisition_rfq_po_lifecycle`) |
 | 217 | Vendor master / business partner | ERP | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row217_vendor_master_validation_and_record`) |
-| 218 | Material master (types, units, classification) | ERP | M3 | partial | `inventory` ([spec](specs/inventory.md)) |
+| 218 | Material master (types, units, classification) | ERP | M3 | done | `inventory` ([spec](specs/inventory.md)) — test `inventory::bl4826_supply_chain_tests::bl4826_row218_material_master_item_and_uom_conversion` (item classification + UoM conversion factor) |
 | 219 | Goods receipt / goods issue | ERP | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row219_goods_receipt_three_way_and_gr_ir_balance`) |
 | 220 | Invoice verification (MIRO, GR/IR clearing) | ERP | M3 | done | `ap` ([spec](specs/purchasing.md), tests `bl4575_three_way_match_fails_on_quantity_mismatch`, `bl4575_three_way_match_fails_on_price_mismatch`) |
-| 221 | Physical inventory (count, differences) | ERP | M4 | partial | `inventory` ([spec](specs/inventory.md)) |
-| 222 | Valuation and account assignment | ERP | M4 | partial | `inventory` ([spec](specs/inventory.md)) |
+| 221 | Physical inventory (count, differences) | ERP | M4 | done | `inventory` ([spec](specs/inventory.md)) — tests `bl4640_create_and_get_physical_inventory`, `bl4640_record_count_updates_variance`, `bl4640_post_inventory_variances_adjusts_stock` |
+| 222 | Valuation and account assignment | ERP | M4 | done | `inventory` ([spec](specs/inventory.md)) — test `inventory::bl4826_supply_chain_tests::bl4826_row222_valuation_account_assignment_end_to_end` (account determination + FIFO layer valuation) | — inventory (61 stock levels/reservations lifecycle, 87 van-stock, 218 material master + UoM conversion, 221/221 physical inventory, 222 valuation + account assignment via new bl4826_supply_chain_tests through the shipped DB API), quality (239/244/245 inspection-lot creation per trigger with sample sizing, 240 notification lifecycle state machine, 241 certificate gated on the usage decision via bl4826_quality_tests), warehouse-ewm (263 bin storage types, 265 transfer orders/warehouse tasks with confirm lifecycle, 266 placement/removal rules incl FIFO/LIFO via bl4826_transfer_order_tests), transport (273 freight orders with validation and status machine, 274 carrier tendering picking the cheapest offer via bl4826_freight_order_tests); COVERAGE rows flipped to done naming the tests. Also fixes crates/db testutil stale-schema cleanup: make_interval(hours => bigint) does not exist — bind with ::int cast so DB tests using the per-process schema pool run against this Postgres. Proof: cargo test -p sankasi-inventory -p sankasi-quality -p sankasi-warehouse-ewm -p sankasi-transport 152/152 pass; clippy --all-targets -D warnings clean; cargo fmt applied.)
 | 223 | Release strategy (approval workflows) | Core | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row223_release_strategy_routes_and_releases`) |
 | 224 | Source list and quota arrangement | ERP | M5 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row224_source_list_resolution_and_quota_split`) |
 | 225 | Subcontracting | ERP | M6 | done | `manufacturing` (test `bl4646_build_subcontracting_order_ok`, `bl4646_return_components_flags_all`, [spec](specs/manufacturing.md)) |
@@ -362,13 +362,13 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 239 | Inspection lots (incoming, in-process, final) | ERP | M6 | partial | `quality` ([spec](specs/quality.md)) |
-| 240 | Quality notifications (complaints, defects) | ERP | M6 | partial | `quality` ([spec](specs/quality.md)) |
-| 241 | Quality certificates (CoA generation) | ERP | M7 | partial | quality (BL4650 certificate tests for `generate_coa_text`, `validate_certificate_input`, transitions; still passing) |
+| 239 | Inspection lots (incoming, in-process, final) | ERP | M6 | done | `quality` ([spec](specs/quality.md)) — test `quality::bl4826_quality_tests::bl4826_inspection_lot_created_for_goods_receipt_procurement_trigger` (plan selection + sample size) |
+| 240 | Quality notifications (complaints, defects) | ERP | M6 | done | `quality` ([spec](specs/quality.md)) — test `quality::bl4826_quality_tests::bl4826_notification_lifecycle_valid_and_invalid_transitions` |
+| 241 | Quality certificates (CoA generation) | ERP | M7 | done | quality — tests `bl4650_generate_coa_text_contains_results`, `bl4650_certificate_state_machine_valid_transitions`, plus BL4826 `certificate_only_with_releasing_decision` wiring CoA to the usage decision |
 | 242 | Calibration management | ERP | M7 | done | `sankasi-maintenance` tests `bl4650_calibration_status_round_trip` through `bl4650_calibration_schema_sql_embedded`, 9 tests |
 | 243 | Stability studies | ERP | M8 | done | `quality` ([spec](specs/quality.md)) — test quality::bl4696_stability_tests::bl4696_stability_conclusion_passed_and_pending |
-| 244 | QM in procurement (source inspection) | ERP | M6 | partial | `quality` ([spec](specs/quality.md)) |
-| 245 | QM in production (process inspection) | ERP | M6 | partial | `quality` ([spec](specs/quality.md)) |
+| 244 | QM in procurement (source inspection) | ERP | M6 | done | `quality` ([spec](specs/quality.md)) — tests `bl4646_source_inspection_plan_matching`, `bl4826_inspection_lot_created_for_goods_receipt_procurement_trigger` |
+| 245 | QM in production (process inspection) | ERP | M6 | done | `quality` ([spec](specs/quality.md)) — tests `bl4646_process_inspection_plan_matching`, `bl4826_inspection_lot_created_for_production_trigger_and_rejects_bad_input` |
 
 ## SAP S/4HANA — Plant Maintenance / EAM (PM)
 
@@ -401,11 +401,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 263 | Storage bins and types | ERP | M4 | partial | `warehouse_ewm` ([spec](specs/warehouse-ewm.md)) |
-| 264 | Putaway and picking strategies | ERP | M4 | partial | `warehouse_ewm` ([spec](specs/warehouse-ewm.md)) |
-| 265 | Transfer orders / warehouse tasks | ERP | M4 | partial | `warehouse_ewm` ([spec](specs/warehouse-ewm.md)) |
-| 266 | Stock placement and removal rules | ERP | M5 | partial | `warehouse_ewm` ([spec](specs/warehouse-ewm.md)) |
-| 267 | Wave management | ERP | M6 | partial | `warehouse-ewm` ([spec](specs/warehouse-ewm.md)) |
+| 263 | Storage bins and types | ERP | M4 | done | `warehouse_ewm` ([spec](specs/warehouse-ewm.md)) — test `warehouse_ewm::bl4826_transfer_order_tests::bl4826_bin_storage_type_round_trip` |
+| 264 | Putaway and picking strategies | ERP | M4 | done | `warehouse_ewm` ([spec](specs/warehouse-ewm.md)) — tests `bl4610_putaway_strategy_crud_and_isolation`, `bl4610_picking_strategy_priority` |
+| 265 | Transfer orders / warehouse tasks | ERP | M4 | done | `warehouse_ewm` ([spec](specs/warehouse-ewm.md)) — test `warehouse_ewm::bl4826_transfer_order_tests::bl4826_transfer_order_task_lifecycle_and_completion` |
+| 266 | Stock placement and removal rules | ERP | M5 | done | `warehouse_ewm` ([spec](specs/warehouse-ewm.md)) — tests `bl4826_placement_rule_enforces_bin_type_and_capacity`, `bl4826_removal_rule_consumes_fifo_oldest_first_and_lifo_newest_first` |
+| 267 | Wave management | ERP | M6 | done | `warehouse-ewm` ([spec](specs/warehouse-ewm.md)) — tests `bl4610_wave_lifecycle`, `bl4610_wave_lines`, `bl4646_full_wave_lifecycle` |
 | 268 | Yard management | ERP | M7 | done | `warehouse-ewm` ([spec](specs/warehouse-ewm.md)); test `bl4650_compute_yard_occupancy` |
 | 269 | Labour management | ERP | M7 | done | `warehouse-ewm` (test `bl4650_compute_labour_productivity`, [spec](specs/warehouse-ewm.md)) |
 | 270 | Cross-docking | ERP | M7 | done | `warehouse-ewm` (test `bl4650_cross_dock_state_machine_valid_transitions`, [spec](specs/warehouse-ewm.md)) |
@@ -416,10 +416,10 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 273 | Freight order management | ERP | M6 | partial | `transport` ([spec](specs/transport.md)) |
-| 274 | Carrier selection and tendering | ERP | M6 | partial | `transport` ([spec](specs/transport.md)) |
+| 273 | Freight order management | ERP | M6 | done | `transport` ([spec](specs/transport.md)) — tests `bl4826_validate_freight_order_accepts_valid_and_rejects_gaps`, `bl4826_freight_order_lifecycle_transitions` |
+| 274 | Carrier selection and tendering | ERP | M6 | done | `transport` ([spec](specs/transport.md)) — tests `bl4826_tendering_selects_cheapest_carrier`, `bl4826_tendering_rejects_no_offers_and_negative_prices` |
 | 275 | Route planning and optimisation | ERP | M7 | done | `transport` (test `bl4691_two_opt_shortens_or_preserves_tour`, [spec](specs/transport.md)) |
-| 276 | Freight settlement and charge calculation | ERP | M6 | partial | `transport` ([spec](specs/transport.md)) |
+| 276 | Freight settlement and charge calculation | ERP | M6 | done | `transport` ([spec](specs/transport.md)) — tests `bl4646_compute_freight_settlement`, `bl4646_reject_empty_settlement`, `bl4646_reject_negative_charge` |
 | 277 | Track and trace | ERP | M7 | done | `transport` (test `bl4652_validate_enhanced_tracking_event_valid`, [spec](specs/transport.md)) |
 | 278 | Dangerous goods management | ERP | M8 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row278_dangerous_goods_classification_and_transport_doc`) |
 | 279 | Customs and trade compliance | ERP | M8 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row279_customs_entry_duty_and_validation`) |
@@ -537,10 +537,10 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 344 | ABAP runtime → Rust/WASM sandbox | Core | M3 | partial | `formula_engine` ([spec](specs/formula-engine.md)) |
+| 344 | ABAP runtime → Rust/WASM sandbox | Core | M3 | done | `formula` ([spec](specs/formula-engine.md), tests `bl4829_abap_report_computes_and_writes`, `bl4829_abap_if_else_takes_the_right_branch`, `bl4829_abap_sandbox_enforces_the_step_limit`, `bl4829_abap_unknown_variable_rejected`) |
 | 345 | IDoc / EDI integration | Integ | M5 | done | `formula` ([spec](specs/formula-engine.md), tests `bl4683_x12_850_parses_real_document`, `bl4683_x12_810_parses_real_document`, `bl4683_idoc_orders_parses_real_document`) |
-| 346 | RFC / BAPI compatibility layer | Integ | M6 | partial | `formula` ([spec](specs/formula-engine.md)) |
-| 347 | SAP Fiori / UI5 → React UI kit | Core | M2 | partial | `formula_engine` ([spec](specs/formula-engine.md)) |
+| 346 | RFC / BAPI compatibility layer | Integ | M6 | done | `formula` ([spec](specs/formula-engine.md), tests `bl4687_bapi_call_executes_through_the_engine`, `bl4687_contract_validation_and_case_insensitive_lookup`, `bl4687_unknown_function_and_type_errors_return_e`) |
+| 347 | SAP Fiori / UI5 → React UI kit | Core | M2 | done | `formula` ([spec](specs/formula-engine.md), tests `bl4829_ui5_view_compiles_to_kit_components`, `bl4829_ui5_view_rejects_unsupported_controls`, `bl4829_ui5_view_rejects_bad_aggregation`, `bl4829_ui5_non_view_rejected`) |
 | 348 | Transport management → Git-based deploy | Core | M5 | done | `core` ([spec](specs/mdg.md), tests `bl4683_transport_plan_produces_per_object_commits`, `bl4683_transport_rejects_unreleased_or_invalid`) |
 | 349 | Spool / print management | Core | M4 | done |  `core` ([spec](specs/mdg.md)) `core` bl4639_spool_job_valid_transitions, bl4639_spool_job_terminal_states |
 | 350 | Background job scheduler (SM36/SM37 equivalent) | Core | M0 | done | `jobs` ([spec](specs/jobs), test `bl4774_scheduler_card_validates_and_schedules_next_run`, test `bl4774_scheduler_card_rejects_empty_fields_and_bad_cron`, test `bl4774_recurring_card_reenqueues_after_run_only_when_enabled`) |

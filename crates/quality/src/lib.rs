@@ -1604,3 +1604,219 @@ mod bl4696_stability_tests {
         assert_eq!(validate_stability_study(&s), Err(StabilityError::NoArms));
     }
 }
+
+// ---------------------------------------------------------------------------
+// BL4826 — COVERAGE rows 239/240/244/245/241. Rows 244/245 (QM in
+// procurement / production) build on the existing trigger-to-plan matching
+// (BL4646) with an end-to-end inspection-lot creation flow per business
+// trigger; row 240 adds the notification lifecycle state machine; row 241
+// wires the certificate (CoA) to a lot's usage decision. All pure functions
+// exercised by tests named in docs/COVERAGE.md.
+// ---------------------------------------------------------------------------
+
+/// The lifecycle of a quality notification (BL4826 row 240): open → in
+/// progress → resolved → closed, with skipping and reopening forbidden.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotificationTransitionError;
+
+impl std::fmt::Display for NotificationTransitionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "invalid notification status transition")
+    }
+}
+
+pub fn can_transition_notification(from: NotificationStatus, to: NotificationStatus) -> bool {
+    matches!(
+        (from, to),
+        (NotificationStatus::Open, NotificationStatus::InProgress)
+            | (NotificationStatus::InProgress, NotificationStatus::Resolved)
+            | (NotificationStatus::Resolved, NotificationStatus::Closed)
+            | (NotificationStatus::Resolved, NotificationStatus::InProgress)
+    )
+}
+
+pub fn transition_notification(
+    current: NotificationStatus,
+    target: NotificationStatus,
+) -> std::result::Result<NotificationStatus, NotificationTransitionError> {
+    if can_transition_notification(current, target) {
+        Ok(target)
+    } else {
+        Err(NotificationTransitionError)
+    }
+}
+
+/// The outcome of creating an inspection lot for a business trigger
+/// (BL4826 rows 239/244/245): which plan matched, and the sample size the
+/// plan's sampling procedure demands for the received lot quantity.
+pub struct CreatedInspectionLot {
+    pub plan_id: Uuid,
+    pub sample_quantity: Decimal,
+}
+
+/// Create an inspection lot for a trigger event (goods receipt from
+/// procurement, production order confirmation): select the applicable plan,
+/// compute the sample quantity, and check the lot is consistent
+/// (BL4826 rows 239/244/245). Errors when no plan applies or the quantity is
+/// non-positive.
+pub fn create_inspection_lot_for_trigger(
+    plans: &[InspectionPlan],
+    trigger: TriggerType,
+    lot_quantity: Decimal,
+) -> std::result::Result<CreatedInspectionLot, String> {
+    if lot_quantity <= Decimal::ZERO {
+        return Err("lot quantity must be positive".into());
+    }
+    let plan = select_applicable_plans(plans, trigger)
+        .into_iter()
+        .next()
+        .ok_or_else(|| format!("no inspection plan applies to trigger {trigger:?}"))?;
+    let sample = compute_sample_quantity(
+        lot_quantity,
+        plan.sampling_procedure,
+        plan.sample_size,
+        plan.sample_percent,
+    );
+    Ok(CreatedInspectionLot {
+        plan_id: plan.id,
+        sample_quantity: sample,
+    })
+}
+
+/// A certificate of analysis bound to an inspection lot's usage decision
+/// (BL4826 row 241): a released lot may carry a CoA, a blocked lot may not.
+pub fn certificate_allowed_for_decision(decision: UsageDecisionKind) -> bool {
+    matches!(
+        decision,
+        UsageDecisionKind::Release | UsageDecisionKind::ConditionalRelease
+    )
+}
+
+#[cfg(test)]
+mod bl4826_quality_tests {
+    use super::*;
+
+    fn plan(id: u128, itype: InspectionType, proc: SamplingProcedure) -> InspectionPlan {
+        InspectionPlan {
+            id: Uuid::from_u128(id),
+            tenant_id: Uuid::new_v4(),
+            plan_code: format!("P{id}"),
+            name: format!("plan {id}"),
+            item_id: None,
+            inspection_type: itype,
+            sampling_procedure: proc,
+            sample_size: None,
+            sample_percent: None,
+            is_active: true,
+            version: 1,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn bl4826_notification_lifecycle_valid_and_invalid_transitions() {
+        // the happy path
+        assert!(
+            transition_notification(NotificationStatus::Open, NotificationStatus::InProgress)
+                .is_ok()
+        );
+        assert!(transition_notification(
+            NotificationStatus::InProgress,
+            NotificationStatus::Resolved
+        )
+        .is_ok());
+        assert!(
+            transition_notification(NotificationStatus::Resolved, NotificationStatus::Closed)
+                .is_ok()
+        );
+        // reopen a resolved notification
+        assert!(transition_notification(
+            NotificationStatus::Resolved,
+            NotificationStatus::InProgress
+        )
+        .is_ok());
+        // skipping steps is invalid
+        assert!(
+            transition_notification(NotificationStatus::Open, NotificationStatus::Resolved)
+                .is_err()
+        );
+        assert!(
+            transition_notification(NotificationStatus::Open, NotificationStatus::Closed).is_err()
+        );
+        assert!(transition_notification(
+            NotificationStatus::InProgress,
+            NotificationStatus::Closed
+        )
+        .is_err());
+        // closed is terminal
+        assert!(transition_notification(
+            NotificationStatus::Closed,
+            NotificationStatus::InProgress
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn bl4826_inspection_lot_created_for_goods_receipt_procurement_trigger() {
+        let plans = vec![
+            plan(1, InspectionType::InProcess, SamplingProcedure::Fixed),
+            plan(2, InspectionType::GoodsReceipt, SamplingProcedure::Fixed),
+        ];
+        let lot = create_inspection_lot_for_trigger(
+            &plans,
+            TriggerType::GoodsReceipt,
+            Decimal::new(500, 0),
+        )
+        .unwrap();
+        assert_eq!(
+            lot.plan_id,
+            Uuid::from_u128(2),
+            "the goods-receipt plan matched, not the in-process one"
+        );
+        assert!(lot.sample_quantity > Decimal::ZERO && lot.sample_quantity <= Decimal::new(500, 0));
+    }
+
+    #[test]
+    fn bl4826_inspection_lot_created_for_production_trigger_and_rejects_bad_input() {
+        let plans = [plan(
+            3,
+            InspectionType::Production,
+            SamplingProcedure::Percentage,
+        )];
+        let mut p = plans[0].clone();
+        p.sample_percent = Some(Decimal::new(10, 0));
+        let plans = [p];
+        let lot = create_inspection_lot_for_trigger(
+            &plans,
+            TriggerType::ProductionOrder,
+            Decimal::new(200, 0),
+        )
+        .unwrap();
+        assert_eq!(lot.sample_quantity, Decimal::new(20, 0), "10% of 200");
+        // no plan for this trigger
+        assert!(create_inspection_lot_for_trigger(
+            &plans,
+            TriggerType::GoodsReceipt,
+            Decimal::new(1, 0)
+        )
+        .is_err());
+        // non-positive quantity
+        assert!(create_inspection_lot_for_trigger(
+            &plans,
+            TriggerType::ProductionOrder,
+            Decimal::ZERO
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn bl4826_certificate_only_with_releasing_decision() {
+        assert!(certificate_allowed_for_decision(UsageDecisionKind::Release));
+        assert!(certificate_allowed_for_decision(
+            UsageDecisionKind::ConditionalRelease
+        ));
+        assert!(!certificate_allowed_for_decision(UsageDecisionKind::Block));
+        assert!(!certificate_allowed_for_decision(UsageDecisionKind::Scrap));
+    }
+}

@@ -1318,3 +1318,201 @@ mod bl4646_freight_tests {
 pub mod bl4671_control_tower;
 
 pub use bl4671_control_tower::*;
+
+// ---------------------------------------------------------------------------
+// BL4826 — COVERAGE rows 273/274: Freight order management and carrier
+// tendering. A freight order groups shipments for one transport execution;
+// tendering offers it to candidate carriers and the cheapest accepting
+// carrier wins (SAP TM freight-order/tendering equivalent).
+// ---------------------------------------------------------------------------
+
+/// Lifecycle of a freight order (BL4826 row 273).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FreightOrderStatus {
+    Planned,
+    Tendered,
+    Accepted,
+    InExecution,
+    Completed,
+    Cancelled,
+}
+
+impl FreightOrderStatus {
+    pub fn can_transition_to(self, to: Self) -> bool {
+        matches!(
+            (self, to),
+            (Self::Planned, Self::Tendered)
+                | (Self::Planned, Self::Cancelled)
+                | (Self::Tendered, Self::Accepted)
+                | (Self::Tendered, Self::Cancelled)
+                | (Self::Accepted, Self::InExecution)
+                | (Self::Accepted, Self::Cancelled)
+                | (Self::InExecution, Self::Completed)
+        )
+    }
+
+    pub fn is_terminal(self) -> bool {
+        matches!(self, Self::Completed | Self::Cancelled)
+    }
+}
+
+/// A freight order: the executable transport document for one or more shipments
+/// (BL4826 row 273).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FreightOrder {
+    pub id: Uuid,
+    pub tenant_id: Uuid,
+    pub order_number: String,
+    pub shipment_ids: Vec<Uuid>,
+    pub origin_zone: String,
+    pub destination_zone: String,
+    pub total_weight_kg: Decimal,
+    pub status: FreightOrderStatus,
+}
+
+/// Validate a freight order before it can be tendered (BL4826 row 273).
+pub fn validate_freight_order(order: &FreightOrder) -> Result<(), String> {
+    if order.order_number.trim().is_empty() {
+        return Err("order number must not be empty".into());
+    }
+    if order.shipment_ids.is_empty() {
+        return Err("freight order must carry at least one shipment".into());
+    }
+    if order.origin_zone.trim().is_empty() || order.destination_zone.trim().is_empty() {
+        return Err("origin and destination zones must not be empty".into());
+    }
+    if order.total_weight_kg <= Decimal::ZERO {
+        return Err("freight order must have positive total weight".into());
+    }
+    Ok(())
+}
+
+/// A tender offer: one carrier's price for executing the freight order
+/// (BL4826 row 274).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TenderOffer {
+    pub carrier_id: Uuid,
+    pub rate_per_kg: Decimal,
+    pub flat_rate: Option<Decimal>,
+}
+
+impl TenderOffer {
+    /// Price of this offer for the given weight (same rule as freight cost).
+    pub fn price_for(&self, weight_kg: Decimal) -> Decimal {
+        match self.flat_rate {
+            Some(flat) => flat,
+            None => weight_kg * self.rate_per_kg,
+        }
+    }
+}
+
+/// Tender a freight order to candidate carriers and pick the cheapest offer
+/// (BL4826 row 274). Returns the winning carrier and its price; errors when no
+/// offer was submitted or an offer price is negative.
+pub fn tender_freight_order(
+    offers: &[TenderOffer],
+    weight_kg: Decimal,
+) -> Result<(Uuid, Decimal), String> {
+    if offers.is_empty() {
+        return Err("tendering requires at least one carrier offer".into());
+    }
+    let mut best: Option<(Uuid, Decimal)> = None;
+    for o in offers {
+        let price = o.price_for(weight_kg);
+        if price < Decimal::ZERO {
+            return Err(format!("offer from carrier {} is negative", o.carrier_id));
+        }
+        if best.map(|(_, p)| price < p).unwrap_or(true) {
+            best = Some((o.carrier_id, price));
+        }
+    }
+    best.ok_or_else(|| "no usable offer".into())
+}
+
+#[cfg(test)]
+mod bl4826_freight_order_tests {
+    use super::*;
+
+    fn order() -> FreightOrder {
+        FreightOrder {
+            id: Uuid::new_v4(),
+            tenant_id: Uuid::new_v4(),
+            order_number: "FO-4826-1".into(),
+            shipment_ids: vec![Uuid::new_v4(), Uuid::new_v4()],
+            origin_zone: "EU-CENTRAL".into(),
+            destination_zone: "US-EAST".into(),
+            total_weight_kg: Decimal::new(1200, 0),
+            status: FreightOrderStatus::Planned,
+        }
+    }
+
+    #[test]
+    fn bl4826_validate_freight_order_accepts_valid_and_rejects_gaps() {
+        let o = order();
+        assert!(validate_freight_order(&o).is_ok());
+        let mut bad = o.clone();
+        bad.shipment_ids.clear();
+        assert!(validate_freight_order(&bad).is_err());
+        let mut bad = o.clone();
+        bad.total_weight_kg = Decimal::ZERO;
+        assert!(validate_freight_order(&bad).is_err());
+        let mut bad = o;
+        bad.order_number = "  ".into();
+        assert!(validate_freight_order(&bad).is_err());
+    }
+
+    #[test]
+    fn bl4826_freight_order_lifecycle_transitions() {
+        let mut o = order();
+        assert!(o.status.can_transition_to(FreightOrderStatus::Tendered));
+        o.status = FreightOrderStatus::Tendered;
+        assert!(o.status.can_transition_to(FreightOrderStatus::Accepted));
+        o.status = FreightOrderStatus::Accepted;
+        assert!(o.status.can_transition_to(FreightOrderStatus::InExecution));
+        o.status = FreightOrderStatus::InExecution;
+        assert!(o.status.can_transition_to(FreightOrderStatus::Completed));
+        o.status = FreightOrderStatus::Completed;
+        assert!(o.status.is_terminal());
+        // illegal jumps
+        assert!(!FreightOrderStatus::Planned.can_transition_to(FreightOrderStatus::Completed));
+        assert!(!FreightOrderStatus::Tendered.can_transition_to(FreightOrderStatus::InExecution));
+    }
+
+    #[test]
+    fn bl4826_tendering_selects_cheapest_carrier() {
+        let offers = vec![
+            TenderOffer {
+                carrier_id: Uuid::new_v4(),
+                rate_per_kg: Decimal::new(25, 2),
+                flat_rate: None,
+            },
+            TenderOffer {
+                carrier_id: Uuid::new_v4(),
+                rate_per_kg: Decimal::new(18, 2),
+                flat_rate: None,
+            },
+            TenderOffer {
+                carrier_id: Uuid::new_v4(),
+                rate_per_kg: Decimal::ZERO,
+                flat_rate: Some(Decimal::new(250, 0)),
+            },
+        ];
+        let (carrier, price) = tender_freight_order(&offers, Decimal::new(1200, 0)).unwrap();
+        assert_eq!(
+            carrier, offers[1].carrier_id,
+            "0.18/kg * 1200 = 216 beats 300 and the 250 flat"
+        );
+        assert_eq!(price, Decimal::new(216, 0));
+    }
+
+    #[test]
+    fn bl4826_tendering_rejects_no_offers_and_negative_prices() {
+        assert!(tender_freight_order(&[], Decimal::new(100, 0)).is_err());
+        let bad = vec![TenderOffer {
+            carrier_id: Uuid::new_v4(),
+            rate_per_kg: Decimal::new(-1, 0),
+            flat_rate: None,
+        }];
+        assert!(tender_freight_order(&bad, Decimal::new(100, 0)).is_err());
+    }
+}

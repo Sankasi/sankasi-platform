@@ -1573,6 +1573,7 @@ pub fn eval_str(source: &str, record: &dyn RecordAccess) -> Result<Value, Formul
 
 pub mod bl4687_rfc;
 pub mod bl4774;
+pub mod bl4829_sap;
 
 #[cfg(test)]
 mod tests {

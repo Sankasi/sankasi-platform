@@ -2912,3 +2912,330 @@ mod bl4696_slotting_rfid_tests {
         assert!(decode_epc_sgtin96("00000000000000000000000F").is_err());
     }
 }
+
+// ---------------------------------------------------------------------------
+// BL4826 — COVERAGE rows 263-267: storage bins and types, putaway/picking
+// strategies (already covered by BL4610 CRUD), transfer orders / warehouse
+// tasks, stock placement and removal rules, wave management (BL4646). This
+// block adds the transfer-order engine: bin confirmation walks a warehouse
+// task through its steps and validates placement against bin type and
+// capacity, and removal against FIFO stock-removal rules.
+// ---------------------------------------------------------------------------
+
+/// A bin's storage type (BL4826 row 263): each admits different goods.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BinStorageType {
+    Shelf,
+    Floor,
+    Rack,
+    Cold,
+    Hazmat,
+}
+
+impl BinStorageType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Shelf => "shelf",
+            Self::Floor => "floor",
+            Self::Rack => "rack",
+            Self::Cold => "cold",
+            Self::Hazmat => "hazmat",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "shelf" => Some(Self::Shelf),
+            "floor" => Some(Self::Floor),
+            "rack" => Some(Self::Rack),
+            "cold" => Some(Self::Cold),
+            "hazmat" => Some(Self::Hazmat),
+            _ => None,
+        }
+    }
+}
+
+/// Storage conditions a material requires (BL4826 rows 263/266).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MaterialRequirement {
+    None,
+    ColdChain,
+    Hazmat,
+}
+
+/// Stock placement rule (BL4826 row 266): a bin accepts a material only when
+/// its storage type satisfies the material's requirement and it has room.
+pub fn validate_placement(
+    bin_type: BinStorageType,
+    bin_free_qty: Decimal,
+    putaway_qty: Decimal,
+    requirement: MaterialRequirement,
+) -> std::result::Result<(), String> {
+    if putaway_qty <= Decimal::ZERO {
+        return Err("putaway quantity must be positive".into());
+    }
+    match (bin_type, requirement) {
+        (BinStorageType::Cold, MaterialRequirement::ColdChain)
+        | (BinStorageType::Hazmat, MaterialRequirement::Hazmat)
+        | (_, MaterialRequirement::None) => {}
+        (_, MaterialRequirement::ColdChain) => {
+            return Err("cold-chain material requires a cold bin".into())
+        }
+        (_, MaterialRequirement::Hazmat) => {
+            return Err("hazmat material requires a hazmat bin".into())
+        }
+    }
+    if putaway_qty > bin_free_qty {
+        return Err("bin capacity exceeded".into());
+    }
+    Ok(())
+}
+
+/// Stock removal rule (BL4826 row 266): FIFO consumes the oldest layer first,
+/// LIFO the newest; a requested quantity may never be negative.
+pub fn compute_removal_layers(
+    layers: &[(usize, Decimal)], // (layer index, remaining qty) in receipt order
+    quantity: Decimal,
+    fifo: bool,
+) -> std::result::Result<Vec<(usize, Decimal)>, String> {
+    if quantity <= Decimal::ZERO {
+        return Err("removal quantity must be positive".into());
+    }
+    let total: Decimal = layers.iter().map(|(_, q)| *q).sum();
+    if quantity > total {
+        return Err("requested quantity exceeds stock on hand".into());
+    }
+    let mut remaining = quantity;
+    let ordered: Vec<&(usize, Decimal)> = if fifo {
+        layers.iter().collect()
+    } else {
+        layers.iter().rev().collect()
+    };
+    let mut out = Vec::new();
+    for (idx, q) in ordered {
+        if remaining <= Decimal::ZERO {
+            break;
+        }
+        let take = (*q).min(remaining);
+        out.push((*idx, take));
+        remaining -= take;
+    }
+    Ok(out)
+}
+
+/// Status of a single warehouse task (BL4826 row 265).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WarehouseTaskStatus {
+    Open,
+    InProgress,
+    Confirmed,
+    Cancelled,
+}
+
+/// One transfer-order line: move a quantity of an item between two bins.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WarehouseTask {
+    pub id: Uuid,
+    pub transfer_order_number: String,
+    pub item_id: Uuid,
+    pub from_bin_id: Uuid,
+    pub to_bin_id: Uuid,
+    pub quantity: Decimal,
+    pub status: WarehouseTaskStatus,
+}
+
+/// A transfer order groups warehouse tasks into one warehouse document
+/// (BL4826 row 265).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TransferOrder {
+    pub id: Uuid,
+    pub tenant_id: Uuid,
+    pub order_number: String,
+    pub tasks: Vec<WarehouseTask>,
+}
+
+impl TransferOrder {
+    /// Confirm one open task: it moves to Confirmed only from InProgress.
+    pub fn confirm_task(&mut self, task_id: Uuid) -> std::result::Result<(), String> {
+        let t = self
+            .tasks
+            .iter_mut()
+            .find(|t| t.id == task_id)
+            .ok_or_else(|| "task not found".to_string())?;
+        if t.status != WarehouseTaskStatus::InProgress {
+            return Err(format!(
+                "only in-progress tasks can be confirmed, task is {:?}",
+                t.status
+            ));
+        }
+        t.status = WarehouseTaskStatus::Confirmed;
+        Ok(())
+    }
+
+    /// Start one open task.
+    pub fn start_task(&mut self, task_id: Uuid) -> std::result::Result<(), String> {
+        let t = self
+            .tasks
+            .iter_mut()
+            .find(|t| t.id == task_id)
+            .ok_or_else(|| "task not found".to_string())?;
+        if t.status != WarehouseTaskStatus::Open {
+            return Err(format!("only open tasks can start, task is {:?}", t.status));
+        }
+        t.status = WarehouseTaskStatus::InProgress;
+        Ok(())
+    }
+
+    /// A transfer order is complete when every task is confirmed or cancelled.
+    pub fn is_complete(&self) -> bool {
+        !self.tasks.is_empty()
+            && self.tasks.iter().all(|t| {
+                matches!(
+                    t.status,
+                    WarehouseTaskStatus::Confirmed | WarehouseTaskStatus::Cancelled
+                )
+            })
+    }
+}
+
+#[cfg(test)]
+mod bl4826_transfer_order_tests {
+    use super::*;
+
+    #[test]
+    fn bl4826_bin_storage_type_round_trip() {
+        for t in [
+            BinStorageType::Shelf,
+            BinStorageType::Floor,
+            BinStorageType::Rack,
+            BinStorageType::Cold,
+            BinStorageType::Hazmat,
+        ] {
+            assert_eq!(BinStorageType::parse(t.as_str()), Some(t));
+        }
+        assert_eq!(BinStorageType::parse("bogus"), None);
+    }
+
+    #[test]
+    fn bl4826_placement_rule_enforces_bin_type_and_capacity() {
+        // hazmat only into hazmat bins
+        assert!(validate_placement(
+            BinStorageType::Hazmat,
+            Decimal::new(100, 0),
+            Decimal::new(10, 0),
+            MaterialRequirement::Hazmat
+        )
+        .is_ok());
+        assert!(validate_placement(
+            BinStorageType::Shelf,
+            Decimal::new(100, 0),
+            Decimal::new(10, 0),
+            MaterialRequirement::Hazmat
+        )
+        .is_err());
+        // cold chain only into cold bins
+        assert!(validate_placement(
+            BinStorageType::Cold,
+            Decimal::new(100, 0),
+            Decimal::new(10, 0),
+            MaterialRequirement::ColdChain
+        )
+        .is_ok());
+        assert!(validate_placement(
+            BinStorageType::Rack,
+            Decimal::new(100, 0),
+            Decimal::new(10, 0),
+            MaterialRequirement::ColdChain
+        )
+        .is_err());
+        // plain material anywhere, but never over capacity
+        assert!(validate_placement(
+            BinStorageType::Floor,
+            Decimal::new(50, 0),
+            Decimal::new(50, 0),
+            MaterialRequirement::None
+        )
+        .is_ok());
+        assert!(validate_placement(
+            BinStorageType::Floor,
+            Decimal::new(49, 0),
+            Decimal::new(50, 0),
+            MaterialRequirement::None
+        )
+        .is_err());
+        assert!(validate_placement(
+            BinStorageType::Shelf,
+            Decimal::new(50, 0),
+            Decimal::ZERO,
+            MaterialRequirement::None
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn bl4826_removal_rule_consumes_fifo_oldest_first_and_lifo_newest_first() {
+        let layers = vec![
+            (0, Decimal::new(10, 0)),
+            (1, Decimal::new(20, 0)),
+            (2, Decimal::new(5, 0)),
+        ];
+        let fifo = compute_removal_layers(&layers, Decimal::new(15, 0), true).unwrap();
+        assert_eq!(
+            fifo,
+            vec![(0, Decimal::new(10, 0)), (1, Decimal::new(5, 0))]
+        );
+        let lifo = compute_removal_layers(&layers, Decimal::new(15, 0), false).unwrap();
+        assert_eq!(
+            lifo,
+            vec![(2, Decimal::new(5, 0)), (1, Decimal::new(10, 0))]
+        );
+        assert!(compute_removal_layers(&layers, Decimal::new(100, 0), true).is_err());
+        assert!(compute_removal_layers(&layers, Decimal::ZERO, true).is_err());
+    }
+
+    fn transfer_order() -> TransferOrder {
+        TransferOrder {
+            id: Uuid::new_v4(),
+            tenant_id: Uuid::new_v4(),
+            order_number: "TO-4826-1".into(),
+            tasks: vec![WarehouseTask {
+                id: Uuid::new_v4(),
+                transfer_order_number: "TO-4826-1".into(),
+                item_id: Uuid::new_v4(),
+                from_bin_id: Uuid::new_v4(),
+                to_bin_id: Uuid::new_v4(),
+                quantity: Decimal::new(10, 0),
+                status: WarehouseTaskStatus::Open,
+            }],
+        }
+    }
+
+    #[test]
+    fn bl4826_transfer_order_task_lifecycle_and_completion() {
+        let mut to = transfer_order();
+        let task = to.tasks[0].id;
+        assert!(
+            to.confirm_task(task).is_err(),
+            "open task cannot be confirmed directly"
+        );
+        to.start_task(task).unwrap();
+        to.confirm_task(task).unwrap();
+        assert!(to.is_complete());
+        // a cancelled task also leaves the order complete
+        let mut to2 = transfer_order();
+        to2.tasks[0].status = WarehouseTaskStatus::Cancelled;
+        assert!(to2.is_complete());
+        // an open task keeps it incomplete
+        let mut to3 = transfer_order();
+        to3.tasks.push(WarehouseTask {
+            id: Uuid::new_v4(),
+            transfer_order_number: to3.order_number.clone(),
+            item_id: Uuid::new_v4(),
+            from_bin_id: Uuid::new_v4(),
+            to_bin_id: Uuid::new_v4(),
+            quantity: Decimal::new(1, 0),
+            status: WarehouseTaskStatus::Open,
+        });
+        assert!(!to3.is_complete());
+    }
+}
