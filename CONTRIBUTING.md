@@ -21,6 +21,10 @@ This certifies that you have the right to submit the contribution under the proj
 4. Start the API server: `cargo run -p sankasi-server`
 5. Start the web dev server: `cd web && npm install && npm run dev`
 
+For a walkthrough of the first run, tests and Docker deployment see
+[`docs/getting-started.md`](docs/getting-started.md); for how the code is organised see
+[`docs/architecture.md`](docs/architecture.md).
+
 ## Code Quality
 
 Before pushing, ensure all checks pass:
@@ -29,6 +33,13 @@ Before pushing, ensure all checks pass:
 cargo fmt --all --check
 cargo clippy --workspace -- -D warnings
 cargo test --workspace
+```
+
+If your change touches a feature area tracked in [`docs/COVERAGE.md`](docs/COVERAGE.md), keep the
+honesty gate green: every row marked `done` must name at least one existing passing test.
+
+```bash
+bash scripts/check-coverage.sh
 ```
 
 ## Pull Requests

@@ -154,8 +154,8 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 84 | Mobile workforce app (offline-capable) | CRM | M7 | done | `field_service` (tests `bl4588_mobile_job_view_today`, `bl4670_offline_bundle_and_clean_merge`, `bl4670_offline_merge_conflicts_on_newer_server_copy`, [spec](specs/field-service.md)) |
 | 85 | Asset management (installed base, warranty) | CRM | M5 | done | `maintenance` bl4597_equipment_crud_and_isolation, bl4646_warranty_validation, bl4646_warranty_coverage_in_window ([spec](specs/maintenance.md)) |
 | 86 | Maintenance plans (preventive schedules) | CRM | M6 | done | `maintenance` bl4597_maintenance_plan_lifecycle, bl4646_time_plan_due_after_next_due_at ([spec](specs/maintenance.md)) |
-| 87 | Inventory tracking (van stock, parts) | ERP | M5 | done | `inventory` ([spec](specs/inventory.md)) — tests `inventory::bl4642_van_stock_tests` (thresholds, capacity, replenishment qty, schema) |
-| 88 | Time sheet tracking | HR | M5 | done | `hr` ([spec](specs/hr-core.md), tests `bl4642_calculate_total_hours_sums_entries`, `bl4642_validate_entry_hours_rejects_over_max`, `bl4642_time_sheet_status_round_trip`) |
+| 87 | Inventory tracking (van stock, parts) | ERP | M5 | done | `inventory` ([spec](specs/inventory.md)) — tests `inventory::bl4826_supply_chain_tests::bl4826_row61_stock_level_reservation_lifecycle`, `bl4642_needs_replenishment_when_at_or_below_threshold`, `bl4642_validate_van_stock_capacity_rejects_over_max`, `bl4642_calculate_replenishment_qty_returns_deficit` |
+| 88 | Time sheet tracking | HR | M5 | done | `hr` ([spec](specs/hr-core.md), tests `bl4642_calculate_total_hours_sums_entries`, `bl4642_validate_entry_hours_rejects_over_max`, `bl4642_time_sheet_status_round_trip`) |) — row 157 restored to its core/bl4642 merge-fields evidence, row 87 cites bl4826/bl4642 van-stock tests, row 241 crate pointer quality with the bl4826 certificate test)
 | 89 | Service territory management | CRM | M6 | done | `field_service` (tests `bl4645_resolve_territory_by_postcode`, `bl4645_assign_wo_updates_territory_field`, [spec](specs/field-service.md)) |
 | 90 | Appointment booking (customer self-schedule) | Exp | M6 | done | `field_service` (test `bl4670_appointment_booking_finds_first_free_slot`, [spec](specs/field-service.md)) |
 
@@ -239,7 +239,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 154 | Escalation rules | Core | M3 | done | `flow` ([spec](specs/flow-engine.md), tests `bl4636_find_matching_escalation_rule`, `bl4636_escalation_action_serialization_roundtrip`) |
 | 155 | Auto-response rules | Core | M3 | done | `flow` ([spec](specs/flow-engine.md), test `bl4636_find_matching_auto_response_rules`) |
 | 156 | Email templates (merge fields, HTML) | Core | M3 | done | `marketing` (test `bl4586_email_template_merge_fields_resolved`, `bl4586_missing_merge_field_renders_empty_not_raw_placeholder`, [spec](specs/marketing.md)) |
-| 157 | Document generation (PDF, Word merge) | Core | M5 | done | `inventory` ([spec](specs/inventory.md)) — tests `inventory::bl4642_van_stock_tests` (thresholds, capacity, replenishment qty, schema) | `core` ([spec](specs/bl4539-metadata-object-engine.md), test `bl4642_validate_merge_fields_passes_when_all_declared`) |
+| 157 | Document generation (PDF, Word merge) | Core | M5 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md), test `bl4642_validate_merge_fields_passes_when_all_declared`) |
 | 158 | Files and attachments (storage, preview) | Core | M2 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md)) `core` bl4672_attachment_validates, bl4672_preview_kind_routing |
 | 159 | Chatter / feed tracking | Core | M5 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md), test `bl4642_can_view_feed_post_visibility_rules`) |
 | 160 | Global search (cross-object, filters) | Core | M2 | done | `core` ([spec](specs/core)) `core` bl4766_global_search_finds_hits_across_objects, bl4766_global_search_scope_filters_and_limit |
@@ -364,7 +364,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 |---|-------------|----------------|-----------|--------|------------|
 | 239 | Inspection lots (incoming, in-process, final) | ERP | M6 | done | `quality` ([spec](specs/quality.md)) — test `quality::bl4826_quality_tests::bl4826_inspection_lot_created_for_goods_receipt_procurement_trigger` (plan selection + sample size) |
 | 240 | Quality notifications (complaints, defects) | ERP | M6 | done | `quality` ([spec](specs/quality.md)) — test `quality::bl4826_quality_tests::bl4826_notification_lifecycle_valid_and_invalid_transitions` |
-| 241 | Quality certificates (CoA generation) | ERP | M7 | done | quality — tests `bl4650_generate_coa_text_contains_results`, `bl4650_certificate_state_machine_valid_transitions`, plus BL4826 `certificate_only_with_releasing_decision` wiring CoA to the usage decision |
+| 241 | Quality certificates (CoA generation) | ERP | M7 | done | `quality` ([spec](specs/quality.md)) — tests `bl4650_generate_coa_text_contains_results`, `bl4650_certificate_state_machine_valid_transitions`, plus BL4826 `bl4826_certificate_only_with_releasing_decision` wiring CoA to the usage decision |
 | 242 | Calibration management | ERP | M7 | done | `sankasi-maintenance` tests `bl4650_calibration_status_round_trip` through `bl4650_calibration_schema_sql_embedded`, 9 tests |
 | 243 | Stability studies | ERP | M8 | done | `quality` ([spec](specs/quality.md)) — test quality::bl4696_stability_tests::bl4696_stability_conclusion_passed_and_pending |
 | 244 | QM in procurement (source inspection) | ERP | M6 | done | `quality` ([spec](specs/quality.md)) — tests `bl4646_source_inspection_plan_matching`, `bl4826_inspection_lot_created_for_goods_receipt_procurement_trigger` |
