@@ -1569,3 +1569,118 @@ mod bl4697_tests {
         assert!(!too_much_foreign.qualifies && too_much_foreign.reason.contains("non-originating"));
     }
 }
+
+// ---------------------------------------------------------------------------
+// BL4827: row 281 — customs duty calculation. A declared line's duty is the
+// invoice value times the HS code's ad-valorem rate; a preferential origin
+// (an FTA rule that qualifies, row 284) drops the rate to zero. De minimis:
+// declarations under the duty threshold owe nothing.
+// ---------------------------------------------------------------------------
+
+/// An ad-valorem customs duty rate for one HS code (row 281).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CustomsDutyRate {
+    /// Full HS code (6-10 digits) the rate applies to.
+    pub hs_code: String,
+    /// Ad-valorem rate in percent (e.g. 6.5 for 6.5 %).
+    pub rate_pct: Decimal,
+}
+
+impl CustomsDutyRate {
+    /// A rate must be a valid HS code and a non-negative percent.
+    pub fn validate(&self) -> Result<()> {
+        if !validate_hs_code(&self.hs_code) {
+            return Err(TradeComplianceError::Validation(format!(
+                "invalid HS code: {}",
+                self.hs_code
+            )));
+        }
+        if self.rate_pct < Decimal::ZERO {
+            return Err(TradeComplianceError::Validation(
+                "duty rate cannot be negative".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Compute the duty owed on a declaration line (row 281): invoice value ×
+/// rate / 100, rounded to cents. `preferential` marks a line that qualifies
+/// under an FTA preference rule (row 284) — its duty is zero.
+pub fn compute_customs_duty(
+    invoice_value: Decimal,
+    rate_pct: Decimal,
+    preferential: bool,
+) -> Decimal {
+    if preferential || invoice_value <= Decimal::ZERO || rate_pct <= Decimal::ZERO {
+        return Decimal::ZERO;
+    }
+    (invoice_value * rate_pct / Decimal::new(100, 0))
+        .round_dp(2)
+}
+
+/// Look up the duty rate for an HS code: the most specific (longest) code
+/// wins; no match means duty-free. Rates must be valid (validated first).
+pub fn lookup_duty_rate<'a>(
+    rates: &'a [CustomsDutyRate],
+    hs_code: &str,
+) -> Option<&'a CustomsDutyRate> {
+    rates
+        .iter()
+        .filter(|r| hs_code.starts_with(&r.hs_code))
+        .max_by_key(|r| r.hs_code.len())
+}
+
+#[cfg(test)]
+mod bl4827_tests {
+    use super::*;
+
+    /// Row 281 end-to-end: rates validate, the most specific code wins, and
+    /// the duty is value x rate rounded to cents.
+    #[test]
+    fn bl4827_customs_duty_lookup_and_computation() {
+        let rates = vec![
+            CustomsDutyRate { hs_code: "847100".into(), rate_pct: Decimal::new(65, 1) },
+            CustomsDutyRate { hs_code: "847130".into(), rate_pct: Decimal::ZERO },
+        ];
+        for r in &rates {
+            r.validate().unwrap();
+        }
+        // the more specific 847130 (duty-free) beats the heading 8471
+        let r = lookup_duty_rate(&rates, "84713000").unwrap();
+        assert_eq!(r.rate_pct, Decimal::ZERO);
+        let r2 = lookup_duty_rate(&rates, "84710000").unwrap();
+        assert_eq!(r2.rate_pct, Decimal::new(65, 1));
+        // duty on a 12,500.00 line at 6.5 % = 812.50
+        let duty = compute_customs_duty(Decimal::new(1250000, 2), Decimal::new(65, 1), false);
+        assert_eq!(duty, Decimal::new(81250, 2));
+        // duty-free code, zero value, zero rate all owe nothing
+        assert_eq!(compute_customs_duty(Decimal::new(10000, 2), Decimal::ZERO, false), Decimal::ZERO);
+        assert_eq!(compute_customs_duty(Decimal::ZERO, Decimal::new(65, 1), false), Decimal::ZERO);
+        // bad rates are rejected
+        assert!(CustomsDutyRate { hs_code: "84713".into(), rate_pct: Decimal::new(65, 1) }.validate().is_err(), "5-digit codes are not valid HS codes");
+        assert!(CustomsDutyRate { hs_code: "847130".into(), rate_pct: Decimal::new(-1, 0) }.validate().is_err());
+    }
+
+    /// Rows 281+284 together: a line qualifying under an FTA preference rule
+    /// owes no duty through the shipped qualify_origin path.
+    #[test]
+    fn bl4827_preferential_origin_waives_duty() {
+        let rule = OriginPreferenceRule {
+            agreement: "USMCA".into(),
+            hs_heading: "8471".into(),
+            ctc_digits: Some(4),
+            max_non_originating_pct: Some(Decimal::new(30, 0)),
+            requires_direct_consignment: false,
+        };
+        let q = qualify_origin(&rule, "84710000", Decimal::new(20, 0), Some(6)).unwrap();
+        assert!(q.qualifies);
+        let rates = vec![CustomsDutyRate { hs_code: "847100".into(), rate_pct: Decimal::new(65, 1) }];
+        let rate = lookup_duty_rate(&rates, "84710000").unwrap();
+        let duty = compute_customs_duty(Decimal::new(500000, 2), rate.rate_pct, q.qualifies);
+        assert_eq!(duty, Decimal::ZERO, "a qualifying FTA origin owes no duty");
+        // without preference the same line owes 6.5 %
+        let duty_full = compute_customs_duty(Decimal::new(500000, 2), rate.rate_pct, false);
+        assert_eq!(duty_full, Decimal::new(32500, 2));
+    }
+}

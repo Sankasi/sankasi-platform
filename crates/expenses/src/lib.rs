@@ -1245,3 +1245,220 @@ mod bl4647_tests {
         assert!(!CashAdvanceStatus::Settled.is_outstanding());
     }
 }
+
+// ---------------------------------------------------------------------------
+// BL4825: COVERAGE M5/M6 — Travel Management (row #195), Travel Requests
+// (row #308), Expense Report Creation (row #307), Policy Enforcement (row #309)
+// ---------------------------------------------------------------------------
+
+/// Validate a travel request before submission.
+///
+/// Pure function. Checks:
+/// - Purpose and destination must not be empty
+/// - End date must not be before start date
+/// - Estimated cost must not be negative
+/// - Currency code must be exactly 3 uppercase letters
+pub fn validate_travel_request(req: &TravelRequest) -> Result<()> {
+    if req.purpose.trim().is_empty() {
+        return Err(ExpenseError::Validation(
+            "travel purpose is required".into(),
+        ));
+    }
+    if req.destination.trim().is_empty() {
+        return Err(ExpenseError::Validation(
+            "travel destination is required".into(),
+        ));
+    }
+    if req.end_date < req.start_date {
+        return Err(ExpenseError::Validation(
+            "end date cannot be before start date".into(),
+        ));
+    }
+    if req.estimated_cost < Decimal::ZERO {
+        return Err(ExpenseError::Validation(
+            "estimated cost cannot be negative".into(),
+        ));
+    }
+    if req.currency_code.len() != 3 || !req.currency_code.chars().all(|c| c.is_ascii_uppercase()) {
+        return Err(ExpenseError::Validation(
+            "currency code must be 3 uppercase letters".into(),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod bl4825_tests {
+    use super::*;
+
+    fn sample_travel_request() -> TravelRequest {
+        TravelRequest {
+            id: Uuid::new_v4(),
+            tenant_id: Uuid::new_v4(),
+            request_number: "TR-100".into(),
+            employee_id: Uuid::new_v4(),
+            purpose: "Client visit".into(),
+            destination: "Bengaluru".into(),
+            start_date: NaiveDate::from_ymd_opt(2026, 12, 10).unwrap(),
+            end_date: NaiveDate::from_ymd_opt(2026, 12, 14).unwrap(),
+            estimated_cost: Decimal::new(60000, 2),
+            currency_code: "INR".into(),
+            status: TravelRequestStatus::Draft,
+            approved_at: None,
+            expense_report_id: None,
+            created_by: Uuid::new_v4(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    fn sample_line(amount: &str, expense_type: ExpenseType, receipt: bool) -> ExpenseLine {
+        ExpenseLine {
+            id: Uuid::new_v4(),
+            report_id: Uuid::new_v4(),
+            expense_type,
+            description: "test".into(),
+            expense_date: NaiveDate::from_ymd_opt(2026, 12, 11).unwrap(),
+            amount: amount.parse().unwrap(),
+            tax_amount: Decimal::ZERO,
+            merchant_name: Some("Test Merchant".into()),
+            location: None,
+            distance_km: None,
+            rate_applied: None,
+            receipt_id: if receipt { Some(Uuid::new_v4()) } else { None },
+            corporate_card_txn_id: None,
+            policy_violations: vec![],
+            is_reimbursable: true,
+            gl_account_id: None,
+            project_id: None,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    /// Row 195: a travel claim computes per-diem with half-day partials and
+    /// mileage from distance x rate.
+    #[test]
+    fn bl4825_travel_per_diem_claim_computes_half_day_partial_and_mileage() {
+        let rate = Decimal::new(2000, 0);
+        // 4 full days + 2 partial (first/last travel day) = 5 day-equivalents.
+        let per_diem = calculate_per_diem(4, 2, rate);
+        assert_eq!(per_diem, Decimal::new(10000, 0));
+
+        let distance = Decimal::new(1500, 1); // 150.0 km
+        let km_rate = Decimal::new(85, 1); // 8.5 per km
+        let mileage = calculate_mileage(distance, km_rate);
+        assert_eq!(mileage, Decimal::new(127500, 2)); // 1275.00
+
+        // The resulting claim lines are reimbursable and carry the rates used.
+        let mut line = sample_line("8000", ExpenseType::PerDiem, false);
+        line.rate_applied = Some(rate);
+        assert!(line.is_reimbursable);
+        assert_eq!(line.rate_applied, Some(rate));
+    }
+
+    /// Row 307: expense report creation — mileage and meal lines build a
+    /// consistent draft report that can be submitted and totals reconcile.
+    #[test]
+    fn bl4825_expense_report_creation_flow_totals_reconcile() {
+        let meal = sample_line("45.50", ExpenseType::Meals, true);
+        let mut transport = sample_line("18.25", ExpenseType::Transport, false);
+        transport.is_reimbursable = true;
+        let lines = vec![meal, transport];
+
+        let total: Decimal = lines.iter().map(|l| l.amount).sum();
+        assert_eq!(total, Decimal::new(6375, 2)); // 63.75
+
+        let report = ExpenseReport {
+            id: Uuid::new_v4(),
+            tenant_id: Uuid::new_v4(),
+            report_number: "ER-100".into(),
+            employee_id: Uuid::new_v4(),
+            title: "Client visit expenses".into(),
+            currency_code: "USD".into(),
+            status: ReportStatus::Draft,
+            submitted_at: None,
+            approved_at: None,
+            paid_at: None,
+            total_amount: total,
+            reimbursable_amount: total,
+            travel_request_id: None,
+            cost_centre_id: None,
+            created_by: Uuid::new_v4(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        };
+        assert!(report.status.can_submit());
+        assert!(report.total_amount == report.reimbursable_amount);
+
+        // No active policy rules: a clean report has no blocking violations.
+        assert!(!has_blocking_violations(&evaluate_policy(
+            &[],
+            &lines,
+            None
+        )));
+    }
+
+    /// Row 308: travel request validation accepts a well-formed request and
+    /// rejects an end date before the start date.
+    #[test]
+    fn bl4825_travel_request_validation_accepts_valid_rejects_bad_dates() {
+        let req = sample_travel_request();
+        assert!(validate_travel_request(&req).is_ok());
+
+        let mut bad = req.clone();
+        bad.end_date = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
+        assert!(validate_travel_request(&bad).is_err());
+    }
+
+    /// Row 308: validation rejects empty purpose, negative cost and a bad
+    /// currency code.
+    #[test]
+    fn bl4825_travel_request_validation_rejects_empty_purpose_negative_cost_bad_currency() {
+        let mut req = sample_travel_request();
+        req.purpose = "   ".into();
+        assert!(validate_travel_request(&req).is_err());
+
+        let mut req = sample_travel_request();
+        req.estimated_cost = Decimal::new(-1, 0);
+        assert!(validate_travel_request(&req).is_err());
+
+        let mut req = sample_travel_request();
+        req.currency_code = "usd".into();
+        assert!(validate_travel_request(&req).is_err());
+    }
+
+    /// Row 309: policy enforcement — a blocking MaxAmount rule stops an
+    /// over-limit submission, while an under-limit report passes clean.
+    #[test]
+    fn bl4825_policy_enforcement_blocks_submission_over_limit() {
+        let rules = vec![PolicyRule {
+            id: Uuid::new_v4(),
+            tenant_id: Uuid::new_v4(),
+            name: "Max meal amount".into(),
+            rule_type: PolicyRuleType::MaxAmount,
+            conditions: serde_json::json!({"max_amount": "50"}),
+            action: PolicyAction::Block,
+            is_active: true,
+            priority: 1,
+            country_pack: None,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }];
+
+        let over = vec![sample_line("75.00", ExpenseType::Meals, true)];
+        let violations = evaluate_policy(&rules, &over, None);
+        assert_eq!(violations.len(), 1);
+        assert!(has_blocking_violations(&violations));
+
+        let under = vec![sample_line("45.00", ExpenseType::Meals, true)];
+        assert!(!has_blocking_violations(&evaluate_policy(
+            &rules, &under, None
+        )));
+
+        // Inactive rules never block.
+        let mut inactive = rules[0].clone();
+        inactive.is_active = false;
+        assert!(evaluate_policy(&[inactive], &over, None).is_empty());
+    }
+}

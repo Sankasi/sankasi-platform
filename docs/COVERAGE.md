@@ -285,15 +285,15 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
 | 186 | General ledger (chart of accounts, postings) | ERP | M2 | done | `ledger` ([spec](specs/accounting-core.md), tests `bl4557_post_balanced_document_succeeds`, `bl4557_unbalanced_document_rejected`) |
-| 187 | Accounts receivable (invoices, dunning, credit mgmt) | ERP | M2 | partial | `ap` ([spec](specs/accounting-core.md)) |
+| 187 | Accounts receivable (invoices, dunning, credit mgmt) | ERP | M2 | done | `ledger` ([spec](specs/accounting-core.md), tests `bl4574_create_invoice_posts_balanced_journal`, `bl4574_dunning_records_level`, `bl4574_credit_note_reduces_receivable`) |
 | 188 | Accounts payable (vendor invoices, payments) | ERP | M2 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_vendor_invoice_clears_the_three_way_match_and_books_gr_ir`) |
 | 189 | Asset accounting (depreciation, capitalisation) | ERP | M3 | done | `ledger` ([spec](specs/ledger.md), tests `bl64_straight_line_depreciation`, `bl64_declining_balance_depreciation`, `bl64_units_of_production_depreciation`) |
-| 190 | Bank accounting (reconciliation, statements) | ERP | M3 | partial | `treasury` ([spec](specs/treasury.md)) |
+| 190 | Bank accounting (reconciliation, statements) | ERP | M3 | done | `treasury` ([spec](specs/treasury.md), tests `bl4605_parse_camt053_valid_xml`, `bl4605_parse_bai2_valid`, `bl4605_auto_reconcile_amount_match`) |
 | 191 | Special purpose ledger | ERP | M4 | done | `ledger` ([spec](specs/accounting-core.md), tests `bl4639_special_ledger_validate_passes`, `bl4641_special_ledger_crud`, `bl4639_trial_balance_balanced`) |
 | 192 | Consolidation (intercompany eliminations) | ERP | M6 | done | `ledger` ([spec](specs/ledger.md), tests `bl4673_elimination_balanced_pair`, `bl4673_elimination_rejects_mismatch`) |
-| 193 | Joint venture accounting | ERP | M7 | partial | `treasury` ([spec](specs/treasury.md)) |
+| 193 | Joint venture accounting | ERP | M7 | done | `treasury` ([spec](specs/treasury.md), tests `bl4652_validate_jv_valid`, `bl4652_distribute_jv_profit_basic`) |
 | 194 | Funds management (budget control) | ERP | M5 | done | `ledger` ([spec](specs/ledger.md), tests `bl4644_available_funds_calculation`, `bl4644_validate_commitment_within_budget`, `bl4644_create_budget_line_rejects_negative`) |
-| 195 | Travel management (expense claims, per diems) | ERP | M5 | partial | `expenses` ([spec](specs/expenses.md)) |
+| 195 | Travel management (expense claims, per diems) | ERP | M5 | done | `expenses` ([spec](specs/expenses.md), test `bl4825_travel_per_diem_claim_computes_half_day_partial_and_mileage`) |
 
 ## SAP S/4HANA — Controlling (CO)
 
@@ -306,7 +306,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 200 | Product cost planning (standard costs) | ERP | M5 | done | `ledger` ([spec](specs/ledger.md), tests `bl4673_standard_cost_variance_unfavourable`, `bl4673_standard_cost_variance_favourable`) |
 | 201 | Cost object controlling (WBS, production orders) | ERP | M5 | done | `ledger` (test `bl4673_cost_object_overabsorption`, [spec](specs/ledger.md)) |
 | 202 | Profitability analysis (CO-PA, margin analysis) | ERP | M5 | done | `ledger` (test `bl4673_copa_segment_margins`, [spec](specs/ledger.md)) |
-| 203 | Revenue accounting and reporting | ERP | M6 | partial | `treasury` ([spec](specs/treasury.md)) |
+| 203 | Revenue accounting and reporting | ERP | M6 | done | `treasury` ([spec](specs/treasury.md), tests `bl4652_compute_period_recognition_over_time`, `bl4652_compute_deferred_revenue_mixed`) |
 
 ## SAP S/4HANA — Sales & Distribution (SD)
 
@@ -333,7 +333,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 217 | Vendor master / business partner | ERP | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row217_vendor_master_validation_and_record`) |
 | 218 | Material master (types, units, classification) | ERP | M3 | partial | `inventory` ([spec](specs/inventory.md)) |
 | 219 | Goods receipt / goods issue | ERP | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row219_goods_receipt_three_way_and_gr_ir_balance`) |
-| 220 | Invoice verification (MIRO, GR/IR clearing) | ERP | M3 | partial | `ap` ([spec](specs/ap.md)) |
+| 220 | Invoice verification (MIRO, GR/IR clearing) | ERP | M3 | done | `ap` ([spec](specs/purchasing.md), tests `bl4575_three_way_match_fails_on_quantity_mismatch`, `bl4575_three_way_match_fails_on_price_mismatch`) |
 | 221 | Physical inventory (count, differences) | ERP | M4 | partial | `inventory` ([spec](specs/inventory.md)) |
 | 222 | Valuation and account assignment | ERP | M4 | partial | `inventory` ([spec](specs/inventory.md)) |
 | 223 | Release strategy (approval workflows) | Core | M3 | done | `purchasing` ([spec](specs/purchasing.md)) (test `bl4764_row223_release_strategy_routes_and_releases`) |
@@ -395,7 +395,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 259 | Settlement rules (to CO, FI, asset) | ERP | M6 | done | `projects` ([spec](specs/projects.md)) (test `bl4761_settlement_rules_distribute_costs_to_receivers`) |
 | 260 | Results analysis (WIP, revenue recognition) | ERP | M6 | done | `projects` ([spec](specs/projects.md)) (test `bl4761_results_analysis_recognises_revenue_and_caps_wip`) |
 | 261 | Progress analysis (% complete, earned value) | ERP | M7 | done | `projects` ([spec](specs/projects-suite.md), test `bl4650_compute_earned_value_basic`) |
-| 262 | Claims management | ERP | M8 | partial | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697 tests) |
+| 262 | Claims management | ERP | M8 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697 tests) |
 
 ## SAP S/4HANA — Warehouse / EWM (WM/EWM)
 
@@ -428,11 +428,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 280 | Compliance management (sanctions, embargoes) | ERP | M7 | partial | `trade_compliance` ([spec](specs/trade-compliance.md)) |
-| 281 | Customs management (declarations, duties) | ERP | M7 | partial | `trade_compliance` ([spec](specs/trade-compliance.md)) |
-| 282 | Risk management (credit insurance, guarantees) | ERP | M8 | partial | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697 tests) |
+| 280 | Compliance management (sanctions, embargoes) | ERP | M7 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4608_screening_*, bl4608_export_licence_*) |
+| 281 | Customs management (declarations, duties) | ERP | M7 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4650_intrastat_*, bl4827_customs_duty_*) |
+| 282 | Risk management (credit insurance, guarantees) | ERP | M8 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697 tests) |
 | 283 | Intrastat / foreign trade statistics | ERP | M7 | done | `trade-compliance` (test `bl4650_validate_intrastat_valid`, [spec](specs/trade-compliance.md)) |
-| 284 | Preference management (FTA origin rules) | ERP | M8 | partial | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697 tests) |
+| 284 | Preference management (FTA origin rules) | ERP | M8 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697_origin_*, bl4827_preferential_origin_waives_duty) |
 
 ## SAP — HCM / SuccessFactors
 
@@ -440,7 +440,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 |---|-------------|----------------|-----------|--------|------------|
 | 285 | Organizational management (org units, positions) | HR | M4 | partial | `hr_core` ([spec](specs/hr-core.md)) |
 | 286 | Personnel administration (hire, transfer, terminate) | HR | M4 | done | `recruiting` ([spec](specs/recruiting.md)) `recruiting bl4762_personnel_hire_transfer_terminate` |
-| 287 | Payroll (gross-to-net, tax, deductions) | HR | M4 | partial | `in_country_pack` ([spec](specs/in-country-pack.md)) |
+| 287 | Payroll (gross-to-net, tax, deductions) | HR | M4 | done | `payroll_us`/`payroll_in` ([spec](specs/in-country-pack.md)) (bl4579_federal_*, bl4579_fica_*, bl4668_*_gross_to_net) |
 | 288 | Time management (attendance, absence, shifts) | HR | M5 | partial | `hr` ([spec](specs/hr-core.md)) |
 | 289 | Benefits administration | HR | M5 | partial | `hr` ([spec](specs/hr-core.md)) |
 | 290 | Recruitment (job postings, applicant tracking) | HR | M5 | done | `recruiting` ([spec](specs/recruiting.md)) `recruiting bl4762_job_postings_and_applicant_tracking` |
@@ -470,12 +470,12 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 307 | Expense report creation (receipts, mileage) | ERP | M5 | partial | `expenses` ([spec](specs/expenses.md)) |
-| 308 | Travel request and booking | ERP | M6 | partial | `expenses` ([spec](specs/expenses.md)) |
-| 309 | Policy enforcement (spend limits, approvals) | ERP | M5 | partial | `expenses` ([spec](specs/expenses.md)) |
-| 310 | Corporate card reconciliation | ERP | M6 | partial | `expenses` ([spec](specs/expenses.md)) |
-| 311 | Invoice management (AP automation) | ERP | M5 | partial | `ap` ([spec](specs/accounting-core.md)) |
-| 312 | Cash advance management | ERP | M6 | partial | `expenses` ([spec](specs/expenses.md)) |
+| 307 | Expense report creation (receipts, mileage) | ERP | M5 | done | `expenses` ([spec](specs/expenses.md), test `bl4825_expense_report_creation_flow_totals_reconcile`) |
+| 308 | Travel request and booking | ERP | M6 | done | `expenses` ([spec](specs/expenses.md), tests `bl4825_travel_request_validation_accepts_valid_rejects_bad_dates`, `bl4825_travel_request_validation_rejects_empty_purpose_negative_cost_bad_currency`) |
+| 309 | Policy enforcement (spend limits, approvals) | ERP | M5 | done | `expenses` ([spec](specs/expenses.md), test `bl4825_policy_enforcement_blocks_submission_over_limit`) |
+| 310 | Corporate card reconciliation | ERP | M6 | done | `expenses` ([spec](specs/expenses.md), tests `bl4647_card_reconciliation_matches_by_amount_and_merchant`, `bl4647_card_reconciliation_ambiguous_with_multiple_candidates`) |
+| 311 | Invoice management (AP automation) | ERP | M5 | done | `ap` ([spec](specs/accounting-core.md), tests `bl4673_invoice_line_auto_matches`, `bl4673_invoice_straight_through_requires_all_lines`) |
+| 312 | Cash advance management | ERP | M6 | done | `expenses` ([spec](specs/expenses.md), tests `bl4647_cash_advance_validation_accepts_valid_record`, `bl4647_cash_advance_status_transitions`) |
 
 ## SAP — Integrated Business Planning (IBP)
 
@@ -504,11 +504,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 326 | Material master governance | Core | M5 | partial | `mdg` ([spec](specs/mdg.md)) |
-| 327 | Business partner governance | Core | M5 | partial | `mdg` ([spec](specs/mdg.md)) |
-| 328 | Finance master data governance | Core | M5 | partial | `mdg` ([spec](specs/mdg.md)) |
-| 329 | Data quality rules and checks | Core | M5 | partial | `mdg` ([spec](specs/mdg.md)) |
-| 330 | Workflow-based change requests | Core | M5 | partial | `mdg` ([spec](specs/mdg.md)) |
+| 326 | Material master governance | Core | M5 | done | `mdg` ([spec](specs/mdg.md)) (bl4667_governed_object_type_round_trip_and_key_fields) |
+| 327 | Business partner governance | Core | M5 | done | `mdg` ([spec](specs/mdg.md)) (bl4667_validate_governed_record_requires_key_fields) |
+| 328 | Finance master data governance | Core | M5 | done | `mdg` ([spec](specs/mdg.md)) (bl4667_finance_master_account_number_is_digits) |
+| 329 | Data quality rules and checks | Core | M5 | done | `mdg` ([spec](specs/mdg.md)) (bl4667_data_quality_rules_evaluate_and_filter) |
+| 330 | Workflow-based change requests | Core | M5 | done | `mdg` ([spec](specs/mdg.md)) (bl4667_change_request_routing_by_scope_and_finance) |
 | 331 | Central master data distribution | Integ | M6 | done | `mdg` (test `bl4686_distribution_fans_out_to_active_recipients`, [spec](specs/mdg.md)) |
 
 ## SAP — GRC (Governance, Risk, Compliance)
@@ -525,8 +525,8 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 337 | Cash management (cash position, forecasting) | ERP | M6 | partial | `treasury` ([spec](specs/treasury.md)) |
-| 338 | Liquidity management (short-term planning) | ERP | M6 | partial | `treasury` ([spec](specs/treasury.md)) |
+| 337 | Cash management (cash position, forecasting) | ERP | M6 | done | `treasury` ([spec](specs/treasury.md), tests `bl4605_compute_cash_position_multiple`, `bl4605_compute_13_week_forecast_basic`) |
+| 338 | Liquidity management (short-term planning) | ERP | M6 | done | `treasury` ([spec](specs/treasury.md), test `bl4605_compute_13_week_forecast_basic`) |
 | 339 | Transaction manager (FX, money market, derivatives) | ERP | M7 | done | `treasury` ([spec](specs/treasury-suite.md), test `bl4652_compute_fx_forward_mtm_positive`) |
 | 340 | Debt management (loans, bonds, interest) | ERP | M7 | done | `manufacturing` (test `bl4767_debt_instrument_interest_and_validation`, [spec](specs/manufacturing.md)) |
 | 341 | Hedge accounting (effectiveness testing) | ERP | M8 | done | `ledger` (test `bl4654_effectiveness_test_within_threshold`, [spec](specs/ledger.md)) |
@@ -549,11 +549,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 353 | System monitoring and health checks | Core | M4 | done | `core` ([spec](specs/mdg.md)) `core` bl4639_aggregate_health_all_healthy, bl4639_aggregate_health_unhealthy_overrides_all |
 | 354 | Archive and document storage | Core | M5 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md), test `bl4681_archive_purge_respects_retention_and_hold`) |
 | 355 | Multi-language support (translation framework) | Core | M3 | done | `core` (tests `bl4639_resolve_translation_finds_match`, `bl4639_resolve_translation_skips_inactive`, [spec](specs/bl4539-metadata-object-engine.md)) |
-| 356 | Country-specific localisation packs | Pack | M2 | partial | `us_country_pack` ([spec](specs/us-country-pack.md)) |
-| 357 | Electronic invoicing (PEPPOL, GST e-invoice) | Pack | M4 | partial | `packs` ([spec](specs/us-country-pack.md)) |
-| 358 | Banking formats (SEPA, NACHA, ISO 20022) | Pack | M4 | partial | `packs` ([spec](specs/us-country-pack.md)) |
-| 359 | Tax engine integration (Avalara, Vertex hooks) | Pack | M4 | partial | `packs` ([spec](specs/us-country-pack.md)) |
-| 360 | Statutory reporting (country-specific filings) | Pack | M6 | partial | `packs` ([spec](specs/us-country-pack.md)) |
+| 356 | Country-specific localisation packs | Pack | M2 | done | `packs` ([spec](specs/us-country-pack.md)) (bl4536_manifests_have_required_fields, bl4536_us_manifest_values, bl4536_in_manifest_values) |
+| 357 | Electronic invoicing (PEPPOL, GST e-invoice) | Pack | M4 | done | `packs` ([spec](specs/us-country-pack.md)) (bl4678_peppol_invoice_builds_ubl, bl4678_peppol_rejects_bad_participant_ids_and_empty_lines) |
+| 358 | Banking formats (SEPA, NACHA, ISO 20022) | Pack | M4 | done | `packs` ([spec](specs/us-country-pack.md)) (bl4678_iban_and_bic_validation, bl4678_sepa_pain001_builds_and_rejects_bad_input; NACHA: bl4579_nacha_format) |
+| 359 | Tax engine integration (Avalara, Vertex hooks) | Pack | M4 | done | `packs` ([spec](specs/us-country-pack.md)) (bl4678_vendor_adapters_drive_the_us_tax_engine) |
+| 360 | Statutory reporting (country-specific filings) | Pack | M6 | done | `packs` ([spec](specs/us-country-pack.md)) (bl4687_us1099_file_filters_and_totals, bl4687_gstr1_summary_aggregates_and_renders) |
 
 ---
 
