@@ -1,0 +1,16 @@
+[package]
+name = "sankasi-commerce-b2b"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+thiserror = { workspace = true }
+rust_decimal = { workspace = true }
+sankasi-sales = { path = "../../apps/sales" }
+serde_json = { workspace = true }
+
+[dev-dependencies]

@@ -1,0 +1,13 @@
+#!/bin/bash
+# BL4537: advertise Sankasi Platform via Avahi/mDNS as <business>.local.
+# Reads SANKASI_BUSINESS from /etc/default/sankasi-platform (default: sankasi).
+set -euo pipefail
+
+BUSINESS="${SANKASI_BUSINESS:-sankasi}"
+PORT="${SANKASI_PORT:-8080}"
+
+avahi-publish-service "${BUSINESS}" _http._tcp "$PORT" \
+  "path=/" "vendor=Sankasi" "version=0.1.0" &
+
+echo "mDNS: advertising ${BUSINESS}.local on port ${PORT}"
+wait

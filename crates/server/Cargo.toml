@@ -1,0 +1,45 @@
+[package]
+name = "sankasi-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "sankasi-server"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["full"] }
+sankasi-script = { path = "../script" }
+sankasi-crm = { path = "../../apps/crm" }
+sankasi-api = { path = "../api" }
+sankasi-ledger = { path = "../ledger" }
+sankasi-ap = { path = "../ap" }
+sankasi-omnichannel = { path = "../omnichannel" }
+sankasi-field-service = { path = "../field-service" }
+sankasi-core = { path = "../core" }
+sankasi-commerce-b2b = { path = "../commerce-b2b" }
+sankasi-reports = { path = "../reports" }
+sankasi-purchasing = { path = "../purchasing" }
+sankasi-inventory = { path = "../inventory" }
+sankasi-manufacturing = { path = "../manufacturing" }
+sankasi-hr = { path = "../hr" }
+sankasi-payroll-in = { path = "../payroll-in" }
+sankasi-projects = { path = "../projects" }
+sankasi-dashboards = { path = "../dashboards" }
+sankasi-audit = { path = "../audit" }
+sankasi-grc-sod = { path = "../grc-sod" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+argon2 = "0.5"
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+
+
+[dev-dependencies]
+rand = "0.8"
+tower = { version = "0.4", features = ["util"] }

@@ -1,0 +1,17 @@
+[package]
+name = "sankasi-mobile-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "BL4622: Mobile-first web UI — responsive record/list views, quick actions, offline-tolerant drafts (IndexedDB), installable PWA for phones on LAN"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

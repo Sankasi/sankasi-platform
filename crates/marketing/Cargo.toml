@@ -1,0 +1,21 @@
+[package]
+name = "sankasi-marketing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Marketing: campaigns, lists, segments, email templates, send queue, consent/unsubscribe, journeys (BL4586)"
+
+[dependencies]
+rust_decimal = { version = "1", features = ["db-postgres", "serde-with-str"] }
+sqlx.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+rust_decimal_macros = "1"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -1,0 +1,20 @@
+[package]
+name = "sankasi-trade-compliance"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Trade compliance: HS codes, restricted-party screening, export licence determination, India IEC, US EEI"
+
+[dependencies]
+sqlx.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+rust_decimal = { version = "1", features = ["db-postgres", "serde"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -1,0 +1,22 @@
+[package]
+name = "sankasi-quality"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Quality management: inspection plans, lots, results recording, usage decisions, quality notifications (SAP QM equivalent)"
+
+[dependencies]
+sankasi-inventory = { path = "../inventory" }
+sankasi-ledger = { path = "../ledger" }
+sqlx.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+rust_decimal = { version = "1", features = ["db-postgres", "serde"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -1,0 +1,20 @@
+[package]
+name = "sankasi-jobs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Postgres-backed job queue with FOR UPDATE SKIP LOCKED, retries, scheduling, cron and per-tenant fairness"
+
+[dependencies]
+chrono = { workspace = true }
+sankasi-db = { path = "../db" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+anyhow = { workspace = true }

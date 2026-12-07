@@ -1,0 +1,49 @@
+#!/bin/bash
+# BL4537: generate a local CA and server certificate for Sankasi Platform laptop mode.
+# Creates /etc/sankasi/tls/ca.{pem,key} and /etc/sankasi/tls/server.{pem,key}.
+# The CA is trusted system-wide via update-ca-certificates.
+set -euo pipefail
+
+TLS_DIR="/etc/sankasi/tls"
+BUSINESS="${SANKASI_BUSINESS:-sankasi}"
+DOMAIN="${BUSINESS}.local"
+
+mkdir -p "$TLS_DIR"
+chmod 700 "$TLS_DIR"
+
+if [ ! -f "$TLS_DIR/ca.key" ]; then
+    echo "Generating local CA..."
+    openssl genrsa -out "$TLS_DIR/ca.key" 4096 2>/dev/null
+    openssl req -new -x509 -days 3650 -key "$TLS_DIR/ca.key" \
+        -out "$TLS_DIR/ca.pem" -subj "/CN=Sankasi Local CA/O=Sankasi/C=US"
+    cp "$TLS_DIR/ca.pem" /usr/local/share/ca-certificates/sankasi-local-ca.crt
+    update-ca-certificates
+fi
+
+if [ ! -f "$TLS_DIR/server.key" ]; then
+    echo "Generating server certificate for ${DOMAIN}..."
+    openssl genrsa -out "$TLS_DIR/server.key" 2048 2>/dev/null
+    cat > "$TLS_DIR/server.cnf" <<EOF
+[req]
+distinguished_name = req_dn
+req_extensions = v3_req
+prompt = no
+
+[req_dn]
+CN = ${DOMAIN}
+
+[v3_req]
+subjectAltName = DNS:${DOMAIN},IP:127.0.0.1
+EOF
+    openssl req -new -key "$TLS_DIR/server.key" \
+        -out "$TLS_DIR/server.csr" -config "$TLS_DIR/server.cnf"
+    openssl x509 -req -in "$TLS_DIR/server.csr" \
+        -CA "$TLS_DIR/ca.pem" -CAkey "$TLS_DIR/ca.key" -CAcreateserial \
+        -out "$TLS_DIR/server.pem" -days 825 \
+        -extensions v3_req -extfile "$TLS_DIR/server.cnf"
+    rm -f "$TLS_DIR/server.csr" "$TLS_DIR/server.cnf"
+fi
+
+chown -R sankasi:sankasi "$TLS_DIR"
+chmod 600 "$TLS_DIR/server.key" "$TLS_DIR/ca.key"
+echo "TLS setup complete. Certificates in $TLS_DIR"

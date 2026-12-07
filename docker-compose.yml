@@ -1,0 +1,88 @@
+# BL4537: production docker-compose for Sankasi Platform.
+# Services: platform server, web frontend, PostgreSQL 16, MinIO object storage, pg_backup.
+# Usage: docker compose up -d
+# Backups run daily at 02:00 UTC to ./backups/; restore with pg_restore.
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sankasi
+      POSTGRES_USER: sankasi
+      POSTGRES_PASSWORD: ${SANKASI_DB_PASSWORD:-sankasi_change_me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sankasi -d sankasi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:RELEASE.2024-11-07T00-52-20Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${SANKASI_MINIO_USER:-sankasi}
+      MINIO_ROOT_PASSWORD: ${SANKASI_MINIO_PASSWORD:-sankasi_change_me}
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: unless-stopped
+    ports:
+      - "${SANKASI_SERVER_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgres://sankasi:${SANKASI_DB_PASSWORD:-sankasi_change_me}@postgres:5432/sankasi
+      SANKASI_OBJECT_STORE_ENDPOINT: http://minio:9000
+      SANKASI_OBJECT_STORE_BUCKET: sankasi-files
+      SANKASI_OBJECT_STORE_ACCESS_KEY: ${SANKASI_MINIO_USER:-sankasi}
+      SANKASI_OBJECT_STORE_SECRET_KEY: ${SANKASI_MINIO_PASSWORD:-sankasi_change_me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    ports:
+      - "${SANKASI_WEB_PORT:-80}:80"
+    depends_on:
+      - server
+
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        apt-get update && apt-get install -y --no-install-recommends cron && rm -rf /var/lib/apt/lists/*
+        echo "0 2 * * * pg_dump -h postgres -U sankasi -Fc sankasi > /backups/sankasi-$$(date +\\%Y\\%m\\%d-\\%H\\%M\\%S).dump" > /etc/cron.d/sankasi-backup
+        chmod 0644 /etc/cron.d/sankasi-backup
+        crontab /etc/cron.d/sankasi-backup
+        echo "Backup cron installed; keeping container alive."
+        exec tail -f /dev/null
+    environment:
+      PGPASSWORD: ${SANKASI_DB_PASSWORD:-sankasi_change_me}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  miniodata:

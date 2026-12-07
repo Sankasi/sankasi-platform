@@ -1,0 +1,20 @@
+[Unit]
+Description=Sankasi Platform (laptop mode)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sankasi
+Group=sankasi
+EnvironmentFile=/etc/default/sankasi-platform
+ExecStart=/usr/bin/sankasi-server
+Restart=on-failure
+RestartSec=5s
+
+# Bind to LAN only; mDNS advertises <business>.local
+Environment=SANKASI_PORT=8080
+Environment=SANKASI_BIND=0.0.0.0
+
+[Install]
+WantedBy=multi-user.target

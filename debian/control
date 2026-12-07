@@ -1,0 +1,14 @@
+Source: sankasi-platform
+Section: net
+Priority: optional
+Maintainer: Sankasi Team <noreply@sankasi.com>
+Build-Depends: debhelper-compat (= 13), rustc, cargo, dh-cargo
+Standards-Version: 4.6.2
+
+Package: sankasi-platform
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, avahi-daemon, openssl
+Description: Sankasi Platform (laptop mode)
+ CRM and ERP platform for small businesses. Runs as a systemd service
+ bound to the LAN with mDNS discovery (<business>.local) and TLS from
+ a local CA. Includes PostgreSQL integration and object storage support.

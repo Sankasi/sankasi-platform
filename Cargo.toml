@@ -1,0 +1,74 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/db",
+    "crates/api",
+    "crates/auth",
+    "crates/audit",
+    "crates/jobs",
+    "crates/packs",
+    "crates/flow",
+    "crates/formula",
+    "crates/server",
+    "crates/ledger",
+    "crates/ap",
+    "crates/expenses",
+    "crates/script",
+"crates/inventory",
+    "crates/payroll-in",
+    "crates/manufacturing",
+    "crates/purchasing",
+    "apps/crm",
+    "apps/sales",
+    "crates/hr",
+    "crates/performance-learning",
+    "crates/payroll-us",
+    "crates/reports",
+    "crates/portal",
+    "crates/mdg",
+    "crates/cpq",
+    "crates/field-service",
+    "crates/commerce-b2b",
+    "crates/ai",
+    "crates/projects",
+    "crates/knowledge",
+    "crates/dashboards",
+    "crates/marketing",
+    "crates/transport",
+    "crates/warehouse-ewm",
+    "crates/trade-compliance",
+    "crates/grc-sod",
+    "crates/quality",
+    "crates/maintenance",
+    "crates/treasury",
+    "crates/omnichannel",
+    "crates/analytics-store",
+    "crates/recruiting",
+    "apps/mobile-web",
+    "crates/industries",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/Sankasi/sankasi-platform"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+axum = "0.7"
+sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "chrono", "json", "uuid", "rust_decimal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
+thiserror = "2"
+argon2 = "0.5"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+async-trait = "0.1"
+rust_decimal = { version = "1", features = ["db-postgres", "serde"] }
+wasmtime = "27"
+wat = "1"

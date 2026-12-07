@@ -1,0 +1,22 @@
+[package]
+name = "sankasi-treasury"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Treasury: bank accounts, statement import, auto-reconciliation, cash position, 13-week forecast, FX exposure"
+
+[dependencies]
+sqlx.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+rust_decimal = { version = "1", features = ["db-postgres", "serde"] }
+rust_decimal_macros = "1"
+quick-xml = { version = "0.37", features = ["serialize"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+%:
+	dh $@ --with cargo
+
+override_dh_auto_build:
+	cargo build --release -p sankasi-server --bin sankasi-server
+
+override_dh_auto_install:
+	install -D -m 0755 target/release/sankasi-server debian/sankasi-platform/usr/bin/sankasi-server
+	install -D -m 0644 debian/sankasi-platform.service debian/sankasi-platform/lib/systemd/system/sankasi-platform.service
+	install -D -m 0644 debian/sankasi-platform.mdns.service debian/sankasi-platform/lib/systemd/system/sankasi-platform.mdns.service
+	install -D -m 0755 debian/sankasi-tls-setup debian/sankasi-platform/usr/bin/sankasi-tls-setup
+	install -D -m 0755 debian/sankasi-mdns-publish debian/sankasi-platform/usr/bin/sankasi-mdns-publish
+
+override_dh_auto_test:
+	cargo test -p sankasi-server

@@ -1,0 +1,12 @@
+[Unit]
+Description=Sankasi Platform mDNS advertisement (<business>.local)
+After=sankasi-platform.service avahi-daemon.service
+Requires=avahi-daemon.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/sankasi-mdns-publish
+
+[Install]
+WantedBy=multi-user.target

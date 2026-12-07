@@ -1,0 +1,19 @@
+[package]
+name = "sankasi-recruiting"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "BL4628: Recruiting — requisitions, job postings, applicants, resumes, interview stages, scorecards, offers, hire-to-employee conversion with EEO/DPDP consent"
+
+[dependencies]
+chrono.workspace = true
+rust_decimal = { version = "1", features = ["db-postgres", "serde-with-str"] }
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
