@@ -2499,6 +2499,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "rust_decimal",
+ "sankasi-db",
  "sankasi-ledger",
  "serde",
  "serde_json",

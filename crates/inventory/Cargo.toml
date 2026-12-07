@@ -16,4 +16,5 @@ rust_decimal = { workspace = true }
 sankasi-ledger = { path = "../ledger" }
 
 [dev-dependencies]
+sankasi-db = { path = "../db" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

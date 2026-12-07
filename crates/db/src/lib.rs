@@ -8,3 +8,4 @@
 //! - Future: connection pool factory, migration runner, health checks.
 
 pub mod tenancy;
+pub mod testutil;
