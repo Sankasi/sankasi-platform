@@ -254,13 +254,13 @@ pub fn project_headcount(s: &HeadcountScenario) -> Result<[i32; 4], String> {
     let quarterly_attrition = s.attrition_pct_per_year / Decimal::from(4) / Decimal::from(100);
     let mut hc = Decimal::from(s.start_headcount);
     let mut out = [0i32; 4];
-    for i in 0..4 {
+    for (i, slot) in out.iter_mut().enumerate() {
         hc = (hc * (Decimal::ONE - quarterly_attrition)).round();
         hc += Decimal::from(s.quarterly_change[i]);
         if hc < Decimal::ZERO {
             return Err("projected headcount went negative".into());
         }
-        out[i] = hc.to_string().parse().unwrap_or(0);
+        *slot = hc.to_string().parse().unwrap_or(0);
     }
     Ok(out)
 }

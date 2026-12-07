@@ -1924,10 +1924,26 @@ mod tests {
     /// Splits CREATE_LEDGER_TABLES_SQL into individual statements (respecting $$ blocks)
     /// and executes each one, since sqlx prepared statements reject multi-statement SQL.
     async fn setup_schema(pool: &sqlx::PgPool) {
-        // Serialize DDL: parallel tests running CREATE OR REPLACE FUNCTION on the
-        // same database hit Postgres's "tuple concurrently updated" error.
-        static SCHEMA_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-        let _guard = SCHEMA_LOCK.lock().await;
+        // Serialize DDL across processes: nextest runs each test in its own
+        // process, so an in-process mutex cannot prevent concurrent
+        // CREATE OR REPLACE FUNCTION on the shared test database (Postgres
+        // "tuple concurrently updated"). Use a database advisory lock
+        // instead, which serialises every test process reliably.
+        sqlx::query("SELECT pg_advisory_lock(84520123)")
+            .execute(pool)
+            .await
+            .unwrap_or_else(|e| panic!("advisory lock: {e}"));
+        let result = setup_schema_locked(pool).await;
+        sqlx::query("SELECT pg_advisory_unlock(84520123)")
+            .execute(pool)
+            .await
+            .unwrap_or_else(|e| panic!("advisory unlock: {e}"));
+        result
+    }
+
+    async fn setup_schema_locked(pool: &sqlx::PgPool) {
+        // Serialize DDL within this process as well (cheap; keeps awaits
+        // between statements from reordering under concurrent setup).
         let sql = CREATE_LEDGER_TABLES_SQL;
         let mut stmts: Vec<String> = Vec::new();
         let mut current = String::new();

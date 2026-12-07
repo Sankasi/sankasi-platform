@@ -162,14 +162,18 @@ pub async fn set_tenant_context(
     tenant_id: Uuid,
     user_id: Option<Uuid>,
 ) -> Result<()> {
-    sqlx::query("SET LOCAL app.tenant_id = $1")
-        .bind(tenant_id)
+    // SET cannot take bind parameters (it is a server-side utility
+    // statement); set_config(.., is_local => true) is the parameterised
+    // equivalent of SET LOCAL and is what the RLS policies read back via
+    // current_setting.
+    sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
+        .bind(tenant_id.to_string())
         .execute(&mut **tx)
         .await?;
 
     if let Some(uid) = user_id {
-        sqlx::query("SET LOCAL app.user_id = $1")
-            .bind(uid)
+        sqlx::query("SELECT set_config('app.user_id', $1, true)")
+            .bind(uid.to_string())
             .execute(&mut **tx)
             .await?;
     }
@@ -295,6 +299,7 @@ mod tests {
             .execute(&mut *tx_a)
             .await
             .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_a).await.unwrap();
         tx_a.commit().await.unwrap();
 
         // Insert as tenant B
@@ -305,6 +310,7 @@ mod tests {
             .execute(&mut *tx_b)
             .await
             .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_b).await.unwrap();
         tx_b.commit().await.unwrap();
 
         // Read as tenant A — should only see widget-a
@@ -312,6 +318,7 @@ mod tests {
         set_tenant_context(&mut tx_read, tenant_a, None)
             .await
             .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_read).await.unwrap();
         let rows: Vec<(String,)> = sqlx::query_as("SELECT name FROM test_widgets ORDER BY name")
             .fetch_all(&mut *tx_read)
             .await
@@ -326,6 +333,7 @@ mod tests {
         set_tenant_context(&mut tx_read_b, tenant_b, None)
             .await
             .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_read_b).await.unwrap();
         let rows_b: Vec<(String,)> = sqlx::query_as("SELECT name FROM test_widgets ORDER BY name")
             .fetch_all(&mut *tx_read_b)
             .await
@@ -366,11 +374,15 @@ mod tests {
         .fetch_one(&mut *tx_b)
         .await
         .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_b).await.unwrap();
         tx_b.commit().await.unwrap();
 
         // Try to update tenant B's row as tenant A — should affect 0 rows
         let mut tx_a = pool.begin().await.unwrap();
         set_tenant_context(&mut tx_a, tenant_a, None).await.unwrap();
+        // Drop to the non-bypassing app role BEFORE the update so the
+        // RLS policy applies (the pool user is a superuser otherwise).
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_a).await.unwrap();
         let result = sqlx::query("UPDATE test_gadgets SET label = 'hacked' WHERE id = $1")
             .bind(gadget_id.0)
             .execute(&mut *tx_a)
@@ -389,6 +401,7 @@ mod tests {
         set_tenant_context(&mut tx_a2, tenant_a, None)
             .await
             .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_a2).await.unwrap();
         let del_result = sqlx::query("DELETE FROM test_gadgets WHERE id = $1")
             .bind(gadget_id.0)
             .execute(&mut *tx_a2)
@@ -450,6 +463,7 @@ mod tests {
         .fetch_one(&mut *tx_a)
         .await
         .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_a).await.unwrap();
         sqlx::query(
             "INSERT INTO test_children (parent_id, value, tenant_id) VALUES ($1, 'child-a', $2)",
         )
@@ -470,6 +484,7 @@ mod tests {
         .fetch_one(&mut *tx_b)
         .await
         .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_b).await.unwrap();
         sqlx::query(
             "INSERT INTO test_children (parent_id, value, tenant_id) VALUES ($1, 'child-b', $2)",
         )
@@ -485,6 +500,7 @@ mod tests {
         set_tenant_context(&mut tx_join, tenant_a, None)
             .await
             .unwrap();
+        sqlx::query("SET LOCAL ROLE sankasi_app").execute(&mut *tx_join).await.unwrap();
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT p.name, c.value FROM test_parents p JOIN test_children c ON c.parent_id = p.id ORDER BY p.name",
         )

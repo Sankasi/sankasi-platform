@@ -563,6 +563,9 @@ mod tests {
             .await
             .expect("connect to test database");
         setup_tables(&pool).await.expect("setup tables");
+        // enqueue_refresh writes to platform_job; the test database must
+        // have the jobs schema applied or the CRUD paths cannot be tested.
+        sankasi_jobs::schema::apply(&pool).await.expect("jobs schema");
         pool
     }
 

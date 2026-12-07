@@ -34,7 +34,14 @@ CREATE INDEX IF NOT EXISTS idx_platform_job_tenant_status
 
 /// Apply the schema to the database. Idempotent — safe to call on every startup.
 pub async fn apply(pool: &sqlx::PgPool) -> crate::Result<()> {
-    sqlx::query(CREATE_TABLE_SQL).execute(pool).await?;
+    // sqlx prepared statements cannot carry multiple commands, so run
+    // each DDL statement (table, then the two indexes) separately.
+    for stmt in CREATE_TABLE_SQL.split(';') {
+        let trimmed = stmt.trim();
+        if !trimmed.is_empty() {
+            sqlx::query(trimmed).execute(pool).await?;
+        }
+    }
     // Apply tenant isolation (RLS) via the db crate's helper.
     // This is a no-op if already applied.
     sankasi_db::tenancy::apply_tenant_isolation(pool, "platform_job")
