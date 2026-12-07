@@ -395,7 +395,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 259 | Settlement rules (to CO, FI, asset) | ERP | M6 | done | `projects` ([spec](specs/projects.md)) (test `bl4761_settlement_rules_distribute_costs_to_receivers`) |
 | 260 | Results analysis (WIP, revenue recognition) | ERP | M6 | done | `projects` ([spec](specs/projects.md)) (test `bl4761_results_analysis_recognises_revenue_and_caps_wip`) |
 | 261 | Progress analysis (% complete, earned value) | ERP | M7 | done | `projects` ([spec](specs/projects-suite.md), test `bl4650_compute_earned_value_basic`) |
-| 262 | Claims management | ERP | M8 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697 tests) |
+| 262 | Claims management | ERP | M8 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697_claim_validate_and_settle, bl4697_claim_rejects_late_filing_and_bad_amount) |
 
 ## SAP S/4HANA — Warehouse / EWM (WM/EWM)
 
@@ -428,9 +428,9 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 280 | Compliance management (sanctions, embargoes) | ERP | M7 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4608_screening_*, bl4608_export_licence_*) |
-| 281 | Customs management (declarations, duties) | ERP | M7 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4650_intrastat_*, bl4827_customs_duty_*) |
-| 282 | Risk management (credit insurance, guarantees) | ERP | M8 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697 tests) |
+| 280 | Compliance management (sanctions, embargoes) | ERP | M7 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4608_screening_threshold_filter, bl4608_export_licence_embargoed_country, bl4608_export_licence_restricted_country) |
+| 281 | Customs management (declarations, duties) | ERP | M7 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4650_validate_intrastat_valid, bl4827_customs_duty_lookup_and_computation, bl4827_preferential_origin_waives_duty) |
+| 282 | Risk management (credit insurance, guarantees) | ERP | M8 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697_credit_security_indemnifiable_loss, bl4697_credit_security_validation) |
 | 283 | Intrastat / foreign trade statistics | ERP | M7 | done | `trade-compliance` (test `bl4650_validate_intrastat_valid`, [spec](specs/trade-compliance.md)) |
 | 284 | Preference management (FTA origin rules) | ERP | M8 | done | `trade_compliance` ([spec](specs/trade-compliance.md)) (bl4697_origin_*, bl4827_preferential_origin_waives_duty) |
 
@@ -440,7 +440,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 |---|-------------|----------------|-----------|--------|------------|
 | 285 | Organizational management (org units, positions) | HR | M4 | partial | `hr_core` ([spec](specs/hr-core.md)) |
 | 286 | Personnel administration (hire, transfer, terminate) | HR | M4 | done | `recruiting` ([spec](specs/recruiting.md)) `recruiting bl4762_personnel_hire_transfer_terminate` |
-| 287 | Payroll (gross-to-net, tax, deductions) | HR | M4 | done | `payroll_us`/`payroll_in` ([spec](specs/in-country-pack.md)) (bl4579_federal_*, bl4579_fica_*, bl4668_*_gross_to_net) |
+| 287 | Payroll (gross-to-net, tax, deductions) | HR | M4 | done | `payroll_us` ([spec](specs/in-country-pack.md)) (bl4579_federal_single_weekly, bl4579_fica_social_security_cap, bl4579_full_payroll_cycle) |
 | 288 | Time management (attendance, absence, shifts) | HR | M5 | partial | `hr` ([spec](specs/hr-core.md)) |
 | 289 | Benefits administration | HR | M5 | partial | `hr` ([spec](specs/hr-core.md)) |
 | 290 | Recruitment (job postings, applicant tracking) | HR | M5 | done | `recruiting` ([spec](specs/recruiting.md)) `recruiting bl4762_job_postings_and_applicant_tracking` |

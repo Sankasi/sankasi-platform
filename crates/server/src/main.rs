@@ -13,6 +13,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
+mod finance_api;
 mod hr_api;
 mod rest;
 
@@ -225,11 +226,12 @@ async fn main() {
             "/projects/earned-value",
             axum::routing::post(compute_earned_value_handler),
         )
-        .nest("/api", rest::router().merge(crate::hr_api::router()))
+        .nest("/api", rest::router().merge(crate::finance_api::router()))
         .with_state(state)
         .merge(service_api::router(service))
         .merge(dashboards_api::router(dash))
-        .merge(admin_api::router(admin_api::AdminState::new(pool.clone())));
+        .merge(admin_api::router(admin_api::AdminState::new(pool.clone())))
+        .merge(hr_api::router(hr_api::HrState::new(pool.clone())));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     eprintln!("sankasi-server listening on {addr}");

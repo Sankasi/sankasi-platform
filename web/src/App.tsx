@@ -22,6 +22,8 @@ import { ManufacturingView } from './manufacturing';
 import { ProjectsView } from './projects';
 // BL4778: service pages — cases with SLA, knowledge, omnichannel inbox, work orders
 import { CasesPage, KnowledgePage, InboxPage, WorkOrdersPage, isServicePage } from './service';
+// BL4781: HR pages — employees, org units, leave requests, payroll runs
+import { HrEmployeesPage, HrOrgUnitsPage, HrLeavePage, HrPayrollPage, isHrPage } from './hr';
 import {
   AdminUsersPage,
   AdminRolesPage,
@@ -34,6 +36,7 @@ import {
 import { HomePage } from './home';
 // BL4785: report builder page
 import { ReportsView } from './reports';
+import { FinanceView } from './finance';
 // BL4786: i18n — locale picker in the top bar, translated nav labels
 import { I18nProvider, LocaleSelect, useI18n } from './i18n';
 
@@ -148,6 +151,15 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
 // Authenticated shell
 // ---------------------------------------------------------------------------
 
+// BL4776: role-based navigation visibility. Admin entries need an admin-ish
+// profile (administrator/admin/platform/owner); everyone else never sees them.
+const ADMIN_PROFILE = /admin|administrator|platform|owner|system/i;
+const ADMIN_NAV = new Set(['admin-users', 'admin-roles', 'admin-sod', 'admin-audit', 'admin-tenant']);
+export function isNavAllowedForProfile(apiName: string, profile?: string | null): boolean {
+  if (!ADMIN_NAV.has(apiName)) return true;
+  return !!profile && ADMIN_PROFILE.test(profile);
+}
+
 function AppShell({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [tenants, setTenants] = React.useState<Tenant[]>([]);
   const [currentTenantId, setCurrentTenantId] = React.useState('');
@@ -258,20 +270,30 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => void }) {
     { apiName: 'service-work-orders', label: 'Work Orders' },
     // BL4785: report builder
     { apiName: 'sankasi.reports', label: 'Reports' },
+    { apiName: 'sankasi.finance', label: 'Finance' },
     // BL4783: admin and security pages
     { apiName: 'admin-users', label: 'Users' },
     { apiName: 'admin-roles', label: 'Roles' },
     { apiName: 'admin-sod', label: 'SoD Conflicts' },
     { apiName: 'admin-audit', label: 'Audit Log' },
     { apiName: 'admin-tenant', label: 'Tenant Settings' },
+    // BL4781: HR pages
+    { apiName: 'hr-employees', label: 'Employees' },
+    { apiName: 'hr-org-units', label: 'Org Units' },
+    { apiName: 'hr-leave', label: 'Leave Requests' },
+    { apiName: 'hr-payroll', label: 'Payroll' },
   ];
 
   // BL4786: translated sidebar labels for the fixed entries (en/de/fr/es/hi).
   const { t } = useI18n();
-  const translatedNav = navItems.map((item) => {
-    const key = NAV_I18N_KEYS[item.apiName];
-    return key ? { ...item, label: t(key) } : item;
-  });
+  // BL4776: role-based visibility — admin entries only for admin profiles.
+  const translatedNav = navItems
+    .filter((item) => isNavAllowedForProfile(item.apiName, user.profile))
+    .map((item) => {
+      const key = NAV_I18N_KEYS[item.apiName];
+      return key ? { ...item, label: t(key) } : item;
+    });
+
   const totalPages = Math.max(1, Math.ceil(totalRecords / 25));
 
   // Columns for list view: show first 6 fields
@@ -296,6 +318,8 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => void }) {
           tenants={tenants.map((t) => ({ id: t.id, name: t.name }))}
           onSwitchTenant={handleSwitchTenant}
           onLogout={handleLogout}
+          onNavigate={setActiveObject}
+          navItems={translatedNav}
         />
         <main style={{ flex: 1, overflow: 'auto', padding: tokens.space4 }}>
           {mobileTab === 'records' && !loading && records.length > 0 && (
@@ -344,6 +368,8 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => void }) {
         onSwitchTenant={handleSwitchTenant}
         onLogout={handleLogout}
         trailing={<LocaleSelect />}
+        onNavigate={setActiveObject}
+        navItems={translatedNav}
       />
 
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
@@ -372,6 +398,8 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => void }) {
                 <HomePage userId={user.id} onOpenObject={setActiveObject} />
               ) : activeObject === 'sankasi.reports' ? (
                 <ReportsView tenantId={currentTenantId} />
+              ) : activeObject === 'sankasi.finance' ? (
+                <FinanceView />
               ) : isAdminPage(activeObject) ? (
                 activeObject === 'admin-users' ? (
                   <AdminUsersPage />
@@ -383,6 +411,16 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => void }) {
                   <AdminAuditPage />
                 ) : (
                   <AdminTenantPage />
+                )
+              ) : isHrPage(activeObject) ? (
+                activeObject === 'hr-employees' ? (
+                  <HrEmployeesPage />
+                ) : activeObject === 'hr-org-units' ? (
+                  <HrOrgUnitsPage />
+                ) : activeObject === 'hr-leave' ? (
+                  <HrLeavePage />
+                ) : (
+                  <HrPayrollPage />
                 )
               ) : isServicePage(activeObject) ? (
                 activeObject === 'service-cases' ? (

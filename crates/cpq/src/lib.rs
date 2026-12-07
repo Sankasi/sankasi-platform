@@ -1436,6 +1436,55 @@ pub fn validate_variant(variant: &ProductVariant) -> std::result::Result<(), Str
     Ok(())
 }
 
+/// BL4828 row 56: a node of the product catalogue's category tree.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProductCategory {
+    pub id: Uuid,
+    pub tenant_id: Uuid,
+    pub parent_id: Option<Uuid>,
+    pub name: String,
+}
+
+/// BL4828 row 56: ids of `category_id` and all its ancestors, nearest first —
+/// the breadcrumb path. The node itself must exist in `categories`.
+pub fn category_ancestors(category_id: Uuid, categories: &[ProductCategory]) -> Vec<Uuid> {
+    let mut path = Vec::new();
+    let mut current = Some(category_id);
+    while let Some(id) = current {
+        match categories.iter().find(|c| c.id == id) {
+            Some(c) => {
+                path.push(c.id);
+                current = c.parent_id;
+            }
+            None => break,
+        }
+    }
+    path
+}
+
+/// BL4828 row 56: a category may not be its own ancestor (no cycles) and its
+/// parent must exist in the tree when set.
+pub fn validate_category_placement(
+    category_id: Uuid,
+    parent_id: Option<Uuid>,
+    categories: &[ProductCategory],
+) -> std::result::Result<(), String> {
+    if let Some(parent) = parent_id {
+        if parent == category_id {
+            return Err("a category cannot be its own parent".into());
+        }
+        if !categories.iter().any(|c| c.id == parent) {
+            return Err("parent category does not exist".into());
+        }
+        // Walking up from the parent must never reach the child (cycle).
+        let parent_path = category_ancestors(parent, categories);
+        if parent_path.contains(&category_id) {
+            return Err("category placement would create a cycle".into());
+        }
+    }
+    Ok(())
+}
+
 /// BL4666 row 60: a promotion (coupon) that discounts a cart or quote subtotal.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Promotion {
@@ -1500,6 +1549,20 @@ mod bl4666_tests {
             unit_price: dec(29),
             active: true,
         }
+    }
+
+    #[test]
+    fn bl4828_row56_category_tree_ancestors_and_cycles() {
+        let root = ProductCategory { id: Uuid::new_v4(), tenant_id: Uuid::new_v4(), parent_id: None, name: "Apparel".into() };
+        let child = ProductCategory { id: Uuid::new_v4(), tenant_id: root.tenant_id, parent_id: Some(root.id), name: "Shirts".into() };
+        let grand = ProductCategory { id: Uuid::new_v4(), tenant_id: root.tenant_id, parent_id: Some(child.id), name: "Dress shirts".into() };
+        let tree = vec![root.clone(), child.clone(), grand.clone()];
+        assert_eq!(category_ancestors(grand.id, &tree), vec![grand.id, child.id, root.id]);
+        assert_eq!(category_ancestors(root.id, &tree), vec![root.id]);
+        assert!(validate_category_placement(grand.id, Some(child.id), &tree).is_ok());
+        assert!(validate_category_placement(root.id, Some(grand.id), &tree).is_err(), "cycle rejected");
+        assert!(validate_category_placement(child.id, Some(child.id), &tree).is_err(), "self-parent rejected");
+        assert!(validate_category_placement(child.id, Some(Uuid::new_v4()), &tree).is_err(), "unknown parent rejected");
     }
 
     #[test]

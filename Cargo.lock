@@ -2832,6 +2832,7 @@ dependencies = [
  "chrono",
  "rand 0.8.8",
  "rust_decimal",
+ "rust_decimal_macros",
  "sankasi-ap",
  "sankasi-api",
  "sankasi-audit",

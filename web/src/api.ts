@@ -9,6 +9,8 @@ export interface User {
   display_name: string;
   is_active: boolean;
   created_at: string;
+  /** BL4776: the membership profile label in the current tenant (the user's role). */
+  profile?: string | null;
 }
 
 export interface Tenant {
@@ -566,3 +568,128 @@ export interface ReportResult {
 }
 
 export const api = new ApiClient();
+// ---------------------------------------------------------------------------
+// BL4779: finance endpoints (crates/server/src/finance_api.rs axum routes)
+// ---------------------------------------------------------------------------
+
+export interface FinanceAccount {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+  is_group: boolean;
+}
+
+export interface FinanceJournalLine {
+  account_code: string;
+  debit: string;
+  credit: string;
+}
+
+export interface FinanceJournalEntry {
+  id: string;
+  doc_number: string;
+  doc_type: string;
+  posted_at: string;
+  description: string;
+  lines: FinanceJournalLine[];
+}
+
+export interface FinanceOpenItem {
+  id: string;
+  party_id: string;
+  amount: string;
+  currency_code: string;
+  due_date: string;
+  cleared: boolean;
+}
+
+export interface FinanceList<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface FinanceTrialBalanceRow {
+  account_code: string;
+  account_name: string;
+  debit: string;
+  credit: string;
+}
+
+export interface FinanceTrialBalance {
+  rows: FinanceTrialBalanceRow[];
+  total_debit: string;
+  total_credit: string;
+  is_balanced: boolean;
+  difference: string;
+}
+
+export interface FinancePnl {
+  revenue: string;
+  expenses: string;
+  net_income: string;
+  rows: FinanceTrialBalanceRow[];
+}
+
+export interface FinanceBillValidation {
+  valid: boolean;
+  errors?: string[];
+  error?: string;
+}
+
+class FinanceApiClient {
+  private async request<T>(path: string, options: RequestInit = {}, token: string | null = null): Promise<T> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string> || {}),
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(body.error || `HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+
+  listAccounts(q = '', page = 1, pageSize = 25, token: string | null = null): Promise<FinanceList<FinanceAccount>> {
+    const params = new URLSearchParams({ q, page: String(page), page_size: String(pageSize) });
+    return this.request<FinanceList<FinanceAccount>>(`/finance/accounts?${params}`, {}, token);
+  }
+
+  listJournal(q = '', page = 1, pageSize = 25, token: string | null = null): Promise<FinanceList<FinanceJournalEntry>> {
+    const params = new URLSearchParams({ q, page: String(page), page_size: String(pageSize) });
+    return this.request<FinanceList<FinanceJournalEntry>>(`/finance/journal?${params}`, {}, token);
+  }
+
+  listArInvoices(q = '', page = 1, pageSize = 25, token: string | null = null): Promise<FinanceList<FinanceOpenItem>> {
+    const params = new URLSearchParams({ q, page: String(page), page_size: String(pageSize) });
+    return this.request<FinanceList<FinanceOpenItem>>(`/finance/ar-invoices?${params}`, {}, token);
+  }
+
+  listApBills(q = '', page = 1, pageSize = 25, token: string | null = null): Promise<FinanceList<FinanceOpenItem>> {
+    const params = new URLSearchParams({ q, page: String(page), page_size: String(pageSize) });
+    return this.request<FinanceList<FinanceOpenItem>>(`/finance/ap-bills?${params}`, {}, token);
+  }
+
+  validateApBill(bill: Record<string, unknown>, token: string | null = null): Promise<FinanceBillValidation> {
+    return this.request<FinanceBillValidation>('/finance/ap-bills/validate', {
+      method: 'POST',
+      body: JSON.stringify({ bill }),
+    }, token);
+  }
+
+  trialBalance(token: string | null = null): Promise<FinanceTrialBalance> {
+    return this.request<FinanceTrialBalance>('/finance/trial-balance', {}, token);
+  }
+
+  pnl(token: string | null = null): Promise<FinancePnl> {
+    return this.request<FinancePnl>('/finance/pnl', {}, token);
+  }
+}
+
+export const financeApi = new FinanceApiClient();

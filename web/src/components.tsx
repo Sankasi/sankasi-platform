@@ -189,10 +189,20 @@ interface TopBarProps {
   onLogout: () => void;
   /** BL4786: optional trailing slot (language picker) rendered at the right edge. */
   trailing?: React.ReactNode;
+  /** BL4776: navigate on a top-search hit or a user-menu item. */
+  onNavigate?: (apiName: string) => void;
 }
 
-export function TopBar({ userName, tenantName, tenants, onSwitchTenant, onLogout, trailing }: TopBarProps) {
+export function TopBar({ userName, tenantName, tenants, onSwitchTenant, onLogout, trailing, onNavigate, navItems = [] }: TopBarProps & { navItems?: { apiName: string; label: string }[] }) {
   const [open, setOpen] = React.useState(false);
+  // BL4776: top search and user menu state.
+  const [search, setSearch] = React.useState('');
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const hits = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return navItems.filter((n) => n.label.toLowerCase().includes(q)).slice(0, 8);
+  }, [search, navItems]);
 
   return (
     <header
@@ -213,6 +223,69 @@ export function TopBar({ userName, tenantName, tenants, onSwitchTenant, onLogout
       {/* Left: logo + app name */}
       <div style={{ display: 'flex', alignItems: 'center', gap: tokens.space3 }}>
         <span style={{ fontSize: tokens.fontSizeLg, fontWeight: 600 }}>Sankasi</span>
+      </div>
+
+      {/* BL4776: top search across the navigation; keyboard accessible */}
+      <div style={{ position: 'relative', flex: 1, maxWidth: 420 }}>
+        <input
+          type="search"
+          aria-label="Global search"
+          placeholder="Search"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setMenuOpen(false); }}
+          style={{
+            ...baseStyle,
+            width: '100%',
+            padding: `${tokens.space1} ${tokens.space3}`,
+            backgroundColor: tokens.bgRaised,
+            border: `1px solid ${tokens.border}`,
+            borderRadius: tokens.radiusMd,
+            color: tokens.fg,
+          }}
+        />
+        {search.trim() && (
+          <div
+            role="listbox"
+            aria-label="Search results"
+            style={{
+              position: 'absolute',
+              top: '100%',
+              left: 0,
+              right: 0,
+              marginTop: tokens.space1,
+              backgroundColor: tokens.bgPanel,
+              border: `1px solid ${tokens.border}`,
+              borderRadius: tokens.radiusMd,
+              boxShadow: tokens.shadowMd,
+              zIndex: 200,
+            }}
+          >
+            {hits.length === 0 && (
+              <div style={{ ...baseStyle, padding: tokens.space3, color: tokens.fgMuted }} role="status">No matches</div>
+            )}
+            {hits.map((h) => (
+              <button
+                key={h.apiName}
+                role="option"
+                aria-selected={false}
+                onClick={() => { onNavigate?.(h.apiName); setSearch(''); }}
+                style={{
+                  ...baseStyle,
+                  display: 'block',
+                  width: '100%',
+                  padding: `${tokens.space2} ${tokens.space4}`,
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  color: tokens.fg,
+                }}
+              >
+                {h.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Centre: business switcher */}
@@ -282,12 +355,65 @@ export function TopBar({ userName, tenantName, tenants, onSwitchTenant, onLogout
         {trailing}
       </div>
 
-      {/* Right: user + logout */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: tokens.space4 }}>
-        <span style={{ color: tokens.fgMuted, fontSize: tokens.fontSizeSm }}>{userName}</span>
-        <Button variant="ghost" onClick={onLogout} style={{ fontSize: tokens.fontSizeXs }}>
-          Log out
-        </Button>
+      {/* Right: user menu (BL4776) with the user's name and a Log out item */}
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <button
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-label="User menu"
+          onClick={() => { setMenuOpen(!menuOpen); }}
+          style={{
+            ...baseStyle,
+            display: 'flex',
+            alignItems: 'center',
+            gap: tokens.space2,
+            padding: `${tokens.space1} ${tokens.space3}`,
+            backgroundColor: tokens.bgRaised,
+            border: `1px solid ${tokens.border}`,
+            borderRadius: tokens.radiusMd,
+            cursor: 'pointer',
+            color: tokens.fg,
+          }}
+        >
+          <span style={{ color: tokens.fgMuted, fontSize: tokens.fontSizeSm }}>{userName}</span>
+          <span aria-hidden="true" style={{ fontSize: tokens.fontSizeXs }}>▾</span>
+        </button>
+        {menuOpen && (
+          <div
+            role="menu"
+            aria-label="User menu items"
+            style={{
+              position: 'absolute',
+              top: '100%',
+              right: 0,
+              marginTop: tokens.space1,
+              backgroundColor: tokens.bgPanel,
+              border: `1px solid ${tokens.border}`,
+              borderRadius: tokens.radiusMd,
+              boxShadow: tokens.shadowMd,
+              minWidth: 160,
+              zIndex: 200,
+            }}
+          >
+            <button
+              role="menuitem"
+              onClick={() => { setMenuOpen(false); onLogout(); }}
+              style={{
+                ...baseStyle,
+                display: 'block',
+                width: '100%',
+                padding: `${tokens.space2} ${tokens.space4}`,
+                backgroundColor: 'transparent',
+                border: 'none',
+                textAlign: 'left',
+                cursor: 'pointer',
+                color: tokens.fg,
+              }}
+            >
+              Log out
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

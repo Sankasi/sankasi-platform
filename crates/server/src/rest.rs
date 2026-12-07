@@ -30,6 +30,8 @@ pub struct SessionInfo {
     pub display_name: String,
     pub created_at: String,
     pub tenant_id: Uuid,
+    /// BL4776: the label of the membership's profile (the user's role) in the session's tenant.
+    pub profile: Option<String>,
 }
 
 pub(crate) fn unauthorized(msg: &str) -> Response {
@@ -154,12 +156,26 @@ pub async fn login(State(state): State<AppState>, Json(req): Json<LoginRequest>)
         .next()
         .unwrap_or(&req.email)
         .to_string();
+    // BL4776: the user's role is their membership's profile label in this tenant.
+    let profile: Option<(String,)> = sqlx::query_as(
+        "SELECT p.label FROM platform_membership m
+         JOIN platform_profile p ON p.id = m.profile_id
+         WHERE m.user_id = $1 AND m.tenant_id = $2
+         ORDER BY m.created_at LIMIT 1",
+    )
+    .bind(user_id)
+    .bind(tenant_id)
+    .fetch_optional(&pool)
+    .await
+    .unwrap_or(None);
+    let profile_label = profile.map(|(l,)| l);
     let info = SessionInfo {
         user_id,
         email: req.email.clone(),
         display_name: display_name.clone(),
         created_at: created_at.to_rfc3339(),
         tenant_id,
+        profile: profile_label.clone(),
     };
     let token = Uuid::new_v4().to_string();
     state
@@ -175,6 +191,7 @@ pub async fn login(State(state): State<AppState>, Json(req): Json<LoginRequest>)
             "display_name": info.display_name,
             "is_active": true,
             "created_at": info.created_at,
+            "profile": info.profile,
         },
         "session_token": token,
         "tenant_id": tenant_id,
@@ -193,17 +210,38 @@ pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Respon
 
 /// GET /api/auth/me — the authenticated user's identity.
 pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    match current_session(&state, &headers) {
-        Ok(info) => Json(serde_json::json!({
-            "id": info.user_id,
-            "email": info.email,
-            "display_name": info.display_name,
-            "is_active": true,
-            "created_at": info.created_at,
-        }))
-        .into_response(),
-        Err(resp) => resp,
-    }
+    let info = match current_session(&state, &headers) {
+        Ok(i) => i,
+        Err(resp) => return resp,
+    };
+    // BL4776: the profile (role) of this session's tenant membership, looked up live so a
+    // switched tenant reports the right role even without a DB-backed session rewrite.
+    let profile = match require_pool(&state) {
+        Ok(pool) => sqlx::query_as::<_, (String,)>(
+            "SELECT p.label FROM platform_membership m
+             JOIN platform_profile p ON p.id = m.profile_id
+             WHERE m.user_id = $1 AND m.tenant_id = $2
+             ORDER BY m.created_at LIMIT 1",
+        )
+        .bind(info.user_id)
+        .bind(info.tenant_id)
+        .fetch_optional(&pool)
+        .await
+        .ok()
+        .flatten()
+        .map(|(l,)| l)
+        .or_else(|| info.profile.clone()),
+        Err(_) => info.profile.clone(),
+    };
+    Json(serde_json::json!({
+        "id": info.user_id,
+        "email": info.email,
+        "display_name": info.display_name,
+        "is_active": true,
+        "created_at": info.created_at,
+        "profile": profile,
+    }))
+    .into_response()
 }
 
 /// GET /api/auth/tenants — tenants the user is a member of.
@@ -281,9 +319,27 @@ pub async fn switch_tenant(
         );
     }
 
+    // BL4776: the role follows the tenant - resolve the new membership's profile.
+    let new_profile: Option<String> = match require_pool(&state) {
+        Ok(pool) => sqlx::query_as::<_, (String,)>(
+            "SELECT p.label FROM platform_membership m
+             JOIN platform_profile p ON p.id = m.profile_id
+             WHERE m.user_id = $1 AND m.tenant_id = $2
+             ORDER BY m.created_at LIMIT 1",
+        )
+        .bind(info.user_id)
+        .bind(req.tenant_id)
+        .fetch_optional(&pool)
+        .await
+        .ok()
+        .flatten()
+        .map(|(l,)| l),
+        Err(_) => None,
+    };
     let token = Uuid::new_v4().to_string();
     let mut new_session = info.clone();
     new_session.tenant_id = req.tenant_id;
+    new_session.profile = new_profile.clone();
     state
         .sessions
         .lock()
@@ -292,7 +348,7 @@ pub async fn switch_tenant(
 
     Json(serde_json::json!({
         "tenant_id": req.tenant_id,
-        "role_name": "member",
+        "role_name": new_profile.unwrap_or_else(|| "member".to_string()),
         "session_token": token,
     }))
     .into_response()
@@ -776,6 +832,39 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
+    }
+
+    // BL4776: login and /auth/me report the membership profile label as the user's role.
+    #[sqlx::test(migrations = false)]
+    async fn bl4776_login_and_me_report_the_membership_profile(pool: sqlx::PgPool) {
+        let state = test_state(pool.clone());
+        seed_db(&pool).await;
+        let app = full_app(state);
+        let req = Request::builder()
+            .method("POST")
+            .uri("/api/auth/login")
+            .header("content-type", "application/json")
+            .body(Body::from(
+                serde_json::json!({ "email": "bl4777@sankasi.test", "password": "s3cret-pass" })
+                    .to_string(),
+            ))
+            .unwrap();
+        let resp = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["user"]["profile"].as_str(), Some("Sales"), "login reports the profile as the role");
+        let token = body["session_token"].as_str().expect("token").to_string();
+
+        let resp = app
+            .clone()
+            .oneshot(authed_request(&app, "GET", "/api/auth/me", &token, None))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["profile"].as_str(), Some("Sales"), "me reports the live profile");
     }
 
     #[sqlx::test(migrations = false)]

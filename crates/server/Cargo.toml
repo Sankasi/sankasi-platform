@@ -43,3 +43,4 @@ rust_decimal = { workspace = true }
 [dev-dependencies]
 rand = "0.8"
 tower = { version = "0.4", features = ["util"] }
+rust_decimal_macros = "1"

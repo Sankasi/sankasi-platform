@@ -3,8 +3,8 @@
 // Tests exercise the shipped API client and AppShell component directly,
 // verifying the full login → tenant switch → record list → record detail path.
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import App from './App';
 import { api } from './api';
 
@@ -159,5 +159,127 @@ describe('BL4535 Web Shell', () => {
       const style = (card as HTMLElement).style;
       expect(style.backgroundImage || '').not.toContain('gradient');
     }
+  });
+});
+// ---------------------------------------------------------------------------
+// BL4776: top search, user menu and role-based navigation visibility
+// ---------------------------------------------------------------------------
+
+// jsdom has no matchMedia; the phone-viewport hook (useIsPhone) needs it.
+beforeAll(() => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+});
+
+describe('BL4776 Shell: top search, user menu, role-based visibility', () => {
+  beforeAll(() => {
+    // jsdom does not implement matchMedia; the useIsPhone hook needs it
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (q: string) => ({ matches: false, media: q, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false }),
+    });
+  });
+  beforeAll(() => {
+    // jsdom lacks matchMedia; the mobile useIsPhone hook needs it
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (q: string) => ({ matches: false, media: q, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false }),
+    });
+  });
+  // useIsPhone reads window.matchMedia, which jsdom does not implement.
+  beforeAll(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }),
+    });
+  });
+  let originalFetch: typeof globalThis.fetch;
+
+  function mockForProfile(profile: string | null) {
+    return vi.fn(async (url: string) => {
+      const path = url.replace('/api', '');
+      if (path === '/auth/me') {
+        if (!profile) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
+        return new Response(JSON.stringify({ ...MOCK_USER, profile }), { status: 200 });
+      }
+      if (path === '/auth/login') return new Response(JSON.stringify({ user: { ...MOCK_USER, profile }, session_token: 'tok-1', tenant_id: 't-1' }), { status: 200 });
+      if (path === '/auth/tenants') return new Response(JSON.stringify(MOCK_TENANTS), { status: 200 });
+      if (path === '/objects') return new Response(JSON.stringify(MOCK_OBJECTS), { status: 200 });
+      if (path.match(/\/objects\/\w+\/fields/)) return new Response(JSON.stringify(MOCK_FIELDS), { status: 200 });
+      if (path.startsWith('/objects/')) return new Response(JSON.stringify({ records: [], total: 0, page: 1, page_size: 25 }), { status: 200 });
+      return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
+    });
+  }
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch;
+    api.setToken(null);
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it('isNavAllowedForProfile hides admin entries from non-admin profiles', async () => {
+    const { isNavAllowedForProfile } = await import('./App');
+    expect(isNavAllowedForProfile('admin-users', 'Administrator')).toBe(true);
+    expect(isNavAllowedForProfile('admin-audit', 'Platform Admin')).toBe(true);
+    expect(isNavAllowedForProfile('admin-users', 'Sales')).toBe(false);
+    expect(isNavAllowedForProfile('admin-users', null)).toBe(false);
+    expect(isNavAllowedForProfile('account', 'Sales')).toBe(true);
+  });
+
+  it('renders the admin nav entries for an admin profile', async () => {
+    globalThis.fetch = mockForProfile('Administrator') as unknown as typeof globalThis.fetch;
+    api.setToken('tok-1');
+    render(<App />);
+    await waitFor(() => expect(screen.getByLabelText('User menu')).toBeTruthy());
+    expect(screen.getByText('Audit Log')).toBeTruthy();
+    expect(screen.getByText('Tenant Settings')).toBeTruthy();
+  });
+
+  it('hides the admin nav entries for a non-admin profile', async () => {
+    globalThis.fetch = mockForProfile('Sales') as unknown as typeof globalThis.fetch;
+    api.setToken('tok-1');
+    render(<App />);
+    await waitFor(() => expect(screen.getByLabelText('User menu')).toBeTruthy());
+    expect(screen.queryByText('Audit Log')).toBeNull();
+    expect(screen.queryByText('SoD Conflicts')).toBeNull();
+  });
+
+  it('the user menu opens and logs out', async () => {
+    globalThis.fetch = mockForProfile('Sales') as unknown as typeof globalThis.fetch;
+    api.setToken('tok-1');
+    render(<App />);
+    await waitFor(() => expect(screen.getByLabelText('User menu')).toBeTruthy());
+    fireEvent.click(screen.getByLabelText('User menu'));
+    const menu = screen.getByRole('menu', { name: 'User menu items' });
+    expect(menu).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem'));
+    await waitFor(() => expect(screen.getByText(/sign in to sankasi/i)).toBeTruthy());
+  });
+
+  it('top search finds a nav entry and navigates on click', async () => {
+    globalThis.fetch = mockForProfile('Administrator') as unknown as typeof globalThis.fetch;
+    api.setToken('tok-1');
+    render(<App />);
+    await waitFor(() => expect(screen.getByLabelText('Global search')).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Global search'), { target: { value: 'audit' } });
+    const listbox = await screen.findByRole('listbox', { name: 'Search results' });
+    expect(listbox).toBeTruthy();
+    const hit = screen.getByRole('option', { name: 'Audit Log' });
+    fireEvent.click(hit);
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Search results' })).toBeNull());
   });
 });
