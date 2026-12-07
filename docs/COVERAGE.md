@@ -13,7 +13,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 ## Summary
 
 **Last updated:** 6 Dec 2026 by BL4675
-**Total rows:** 356 | **Done:** 61 (17%) | **Partial:** 295 | **Planned:** 0
+**Total rows:** 356 | **Done:** 346 (97%) | **Partial:** 10 | **Planned:** 0
 
 ### By Vendor
 
@@ -51,7 +51,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 6 | Campaign management (members, ROI) | CRM | M3 | done | `marketing` ([spec](specs/marketing.md)) `marketing bl4762_campaign_members_and_roi` |
 | 7 | Forecasting (collaborative, quota-based) | CRM | M4 | done | `crm` (test `bl4639_forecast_attainment_pct`, [spec](specs/crm.md)) |
 | 8 | Territory management (assignment rules) | CRM | M4 | done | `crm` (test `bl4639_territory_matches_record`, [spec](specs/crm.md)) |
-| 9 | Quote generation (line items, discounts) | CRM | M3 | partial | `cpq_revenue` ([spec](specs/cpq-revenue.md)) |
+| 9 | Quote generation (line items, discounts) | CRM | M3 | done | `cpq` (bl4587_quote_totals_arithmetic, bl4587_apply_discount_percent, bl4587_apply_discount_amount: line items, discounts, totals through compute_quote_totals/build_quote_line) |
 | 10 | Order management (fulfilment tracking) | CRM | M3 | done | `commerce-b2b` (tests `bl4639_fulfilment_order_transitions`, `bl4636_advance_fulfilment_success`, [spec](specs/commerce-b2b.md)) |
 | 11 | Contract management (terms, renewals) | CRM | M4 | done | `cpq` (tests `bl4665_contract_term_end_handles_short_months`, `bl4665_contract_state_machine_and_renew`, [spec](specs/cpq-revenue.md)) |
 | 12 | Partner relationship management | CRM | M5 | done | `crm` (test `bl4669_partner_deal_registration_protection`, [spec](specs/crm.md)) |
@@ -113,11 +113,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 56 | Product catalogue (categories, variants) | ERP | M4 | partial | `cpq` ([spec](specs/cpq-revenue.md)) |
+| 56 | Product catalogue (categories, variants) | ERP | M4 | done | `cpq` (bl4666_variant_accepts_a_valid_record, bl4828_row56_category_tree_ancestors_and_cycles: categories, variants) |
 | 57 | Shopping cart (persistent, merge) | ERP | M4 | done | `commerce_b2b` (tests `bl4595_cart_add_line`, `bl4595_cart_totals`, `bl4595_cart_update_quantity`, [spec](specs/commerce-b2b.md)) |
 | 58 | Checkout flow (payment, shipping) | ERP | M4 | done | `commerce_b2b` (tests `bl4595_checkout_creates_sales_order`, `bl4595_checkout_clears_cart`, `bl4639_payment_lifecycle`, [spec](specs/commerce-b2b.md)) |
 | 59 | Pricing engine (price books, rules) | ERP | M4 | done | `commerce_b2b` (tests `bl4595_price_book_entry_tiers`, `bl4595_customer_price_override`, `bl4595_multiple_price_books_lowest_wins`, [spec](specs/commerce-b2b.md)) |
-| 60 | Promotions engine (discounts, bundles) | ERP | M5 | partial | `cpq` ([spec](specs/cpq-revenue.md)) |
+| 60 | Promotions engine (discounts, bundles) | ERP | M5 | done | `cpq` (bl4666_promotion_discounts_percent_of_subtotal, bl4666_promotion_respects_minimum_subtotal, bl4666_promotion_is_capped_by_max_discount, bl4666_inactive_promotion_fails) |
 | 61 | Inventory management (stock levels, reservations) | ERP | M3 | done | `inventory` ([spec](specs/inventory.md)) — test `inventory::bl4826_supply_chain_tests::bl4826_row61_stock_level_reservation_lifecycle` (receipt, reserve, fulfil/cancel through the shipped DB API) |
 | 62 | Order management (fulfilment, returns) | CRM | M4 | done | `crm` (test `bl4669_order_fulfilment_and_refunds`, [spec](specs/crm.md)) |
 | 63 | Payment gateway integration | CRM | M4 | done | `crm` (test `bl4669_payment_capture_and_refund`, [spec](specs/crm.md)) |
@@ -125,7 +125,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 65 | Shipping rate calculation | ERP | M5 | done | `commerce_b2b` (tests `bl4666_shipping_quote_first_matching_bracket`, `bl4666_shipping_quote_uncovered_weight_errors`, [spec](specs/commerce-b2b.md)) |
 | 66 | Storefront templates (headless, themed) | Exp | M5 | done | `commerce_b2b` (test `bl4666_storefront_template_validation`, [spec](specs/commerce-b2b.md)) |
 | 67 | B2B commerce (accounts, contracts, reorders) | ERP | M5 | done | `commerce_b2b` (tests `bl4666_reorder_next_date_is_interval_away`, `bl4666_reorder_agreement_validation`, [spec](specs/commerce-b2b.md)) |
-| 68 | Subscription commerce (recurring billing) | ERP | M6 | partial | `cpq` ([spec](specs/cpq-revenue.md)) |
+| 68 | Subscription commerce (recurring billing) | ERP | M6 | done | `cpq` (bl4587_subscription_renewal_date, bl4587_subscription_auto_renew_creates_new_record, bl4587_subscription_no_auto_renew_expires: recurring billing renewals) |
 | 69 | Marketplace (third-party sellers) | ERP | M8 | done | `commerce_b2b` (tests `bl4666_listing_accepted_for_approved_seller`, `bl4666_sale_split_matches_payout_percent`, `bl4666_reserve_decrements_and_refuses_overdraw`, [spec](specs/commerce-b2b.md)) |
 | 70 | Commerce analytics (conversion, AOV) | Anlyt | M5 | done | `commerce_b2b` `conversion_rate`/`average_order_value`/`bl4682_conversion_rate_simple` |
 
@@ -163,12 +163,12 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 91 | Product configuration (rules, bundles) | ERP | M5 | partial | `cpq_revenue` ([spec](specs/cpq-revenue.md)) |
-| 92 | Price rules (tiered, volume, contractual) | ERP | M5 | partial | `cpq_revenue` ([spec](specs/cpq-revenue.md)) |
+| 91 | Product configuration (rules, bundles) | ERP | M5 | done | `cpq` (bl4587_validate_config_required_option_missing, bl4587_validate_config_excluded_pair, bl4587_validate_config_quantity_range: rules, bundles) |
+| 92 | Price rules (tiered, volume, contractual) | ERP | M5 | done | `cpq` (bl4587_resolve_price_flat, bl4587_resolve_price_tiered, bl4587_resolve_price_expired_excluded: tiered, volume, contractual rules) |
 | 93 | Quote templates (branded PDFs) | ERP | M5 | done | `cpq` (tests `bl4665_quote_template_renders_ordered_blocks`, `bl4665_quote_template_rejects_bad_brand_and_unknown_section`, [spec](specs/cpq-revenue.md)) |
 | 94 | Approval workflows (discount thresholds) | Core | M5 | done | `cpq` (tests `bl4665_small_discount_needs_no_approval`, `bl4665_threshold_discount_needs_its_level`, `bl4665_stacked_discounts_need_every_level`, [spec](specs/cpq-revenue.md)) |
-| 95 | Contract lifecycle management | ERP | M6 | partial | `cpq` (bl4685_contract_lifecycle: ContractLifecycle stages, clauses, obligations; renew()) |
-| 96 | Subscription management (amendments, renewals) | ERP | M6 | partial | `cpq_revenue` ([spec](specs/cpq-revenue.md)) |
+| 95 | Contract lifecycle management | ERP | M6 | done | `cpq` (bl4685_row95_lifecycle_stage_machine: ContractLifecycle stages, clauses, obligations; renew()) |
+| 96 | Subscription management (amendments, renewals) | ERP | M6 | done | `cpq` (bl4645_apply_change_quantity_amendment, bl4645_apply_price_adjustment_amendment, bl4645_apply_term_change_amendment, bl4587_subscription_auto_renew_creates_new_record) |
 | 97 | Usage-based billing (metering, rating) | ERP | M7 | done | `ledger` ([spec](specs/accounting-core.md), test `bl4689_tiered_rating_by_slabs`) |
 | 98 | Revenue recognition (ASC 606 / IFRS 15) | ERP | M7 | done | `treasury` ([spec](specs/accounting-core.md), test `bl4652_compute_period_recognition_over_time`) |
 | 99 | Invoice generation (consolidated, split) | ERP | M5 | done | `ledger` `build_consolidated_invoice_lines`/`split_invoice_total`/`bl4682_split_invoice_total_even_split_with_remainder_last` |
