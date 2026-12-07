@@ -241,7 +241,21 @@ CREATE INDEX IF NOT EXISTS idx_dashboard_snapshot_dash ON dashboard_snapshot (da
 "#;
 
 /// Split and execute multi-statement SQL safely with sqlx.
+/// The advisory lock serialises DDL across nextest processes: parallel
+/// CREATE TABLE on the shared test database races in pg_type
+/// ("duplicate key value violates unique constraint pg_type_typname_nsp_index").
 pub async fn setup_tables(pool: &PgPool) -> Result<()> {
+    sqlx::query("SELECT pg_advisory_lock(84520125)")
+        .execute(pool)
+        .await?;
+    let res = setup_tables_locked(pool).await;
+    sqlx::query("SELECT pg_advisory_unlock(84520125)")
+        .execute(pool)
+        .await?;
+    res
+}
+
+async fn setup_tables_locked(pool: &PgPool) -> Result<()> {
     for stmt in CREATE_DASHBOARDS_TABLES_SQL.split(';') {
         let trimmed = stmt.trim();
         if !trimmed.is_empty() {
@@ -565,7 +579,9 @@ mod tests {
         setup_tables(&pool).await.expect("setup tables");
         // enqueue_refresh writes to platform_job; the test database must
         // have the jobs schema applied or the CRUD paths cannot be tested.
-        sankasi_jobs::schema::apply(&pool).await.expect("jobs schema");
+        sankasi_jobs::schema::apply(&pool)
+            .await
+            .expect("jobs schema");
         pool
     }
 

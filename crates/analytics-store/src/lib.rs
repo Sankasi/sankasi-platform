@@ -304,7 +304,21 @@ CREATE INDEX IF NOT EXISTS idx_analytics_query_log_tenant
 "#;
 
 /// Split and execute multi-statement SQL safely with sqlx.
+/// The advisory lock serialises DDL across nextest processes: parallel
+/// CREATE TABLE on the shared test database races in pg_type
+/// ("duplicate key value violates unique constraint pg_type_typname_nsp_index").
 pub async fn setup_tables(pool: &PgPool) -> Result<()> {
+    sqlx::query("SELECT pg_advisory_lock(84520124)")
+        .execute(pool)
+        .await?;
+    let res = setup_tables_locked(pool).await;
+    sqlx::query("SELECT pg_advisory_unlock(84520124)")
+        .execute(pool)
+        .await?;
+    res
+}
+
+async fn setup_tables_locked(pool: &PgPool) -> Result<()> {
     for stmt in CREATE_ANALYTICS_TABLES_SQL.split(';') {
         let trimmed = stmt.trim();
         if !trimmed.is_empty() {
