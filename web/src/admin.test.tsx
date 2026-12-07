@@ -102,13 +102,13 @@ beforeEach(() => {
     if (path.startsWith('/admin/profiles?')) return jsonResponse(ROLES);
     if (path.startsWith('/admin/sod')) return jsonResponse(SOD);
     if (path.startsWith('/admin/audit?')) return jsonResponse(AUDIT);
-    if (path.startsWith('/admin/tenant?')) return jsonResponse(TENANT);
     if (path === '/admin/tenant' && init?.method === 'PUT') {
       if (!body.name || !body.name.trim()) return jsonResponse({ error: 'tenant name must not be empty' }, 400);
       if (body.fiscal_year_end_month < 1 || body.fiscal_year_end_month > 12)
         return jsonResponse({ error: 'fiscal_year_end_month must be 1-12' }, 400);
       return jsonResponse({ updated: true });
     }
+    if (path === '/admin/tenant' || path.startsWith('/admin/tenant?')) return jsonResponse(TENANT);
     return jsonResponse({ error: 'Not found' }, 404);
   });
   vi.stubGlobal('fetch', fetchMock as unknown as typeof globalThis.fetch);
@@ -160,8 +160,8 @@ describe('AdminUsersPage', () => {
 describe('AdminRolesPage', () => {
   it('lists profiles and permission sets with their object grants', async () => {
     render(<AdminRolesPage />);
-    await waitFor(() => expect(screen.getByText('Sales')).toBeTruthy());
-    expect(screen.getByText('Payments')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/Sales/)).toBeTruthy());
+    expect(screen.getByText(/Payments/)).toBeTruthy();
     expect(screen.getByText(/system/)).toBeTruthy();
     expect(screen.getByText('account')).toBeTruthy();
     expect(screen.getByLabelText('account permissions RU')).toBeTruthy();
@@ -171,7 +171,7 @@ describe('AdminRolesPage', () => {
 
   it('searches roles via the q parameter', async () => {
     render(<AdminRolesPage />);
-    await waitFor(() => expect(screen.getByText('Sales')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Sales/)).toBeTruthy());
     fireEvent.change(screen.getByLabelText('Search roles and permission sets'), { target: { value: 'pay' } });
     await waitFor(() => {
       const call = fetchMock.mock.calls.find((u: any) => String(u[0]).includes('/admin/profiles?') && String(u[0]).includes('q=pay'));
@@ -240,7 +240,7 @@ describe('AdminTenantPage', () => {
     fireEvent.change(screen.getByLabelText('Base currency'), { target: { value: 'CHF' } });
     fireEvent.click(screen.getByText('Save settings'));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Settings saved'));
-    const put = fetchMock.mock.calls.find((u: any, i: any) => fetchMock.mock.calls[i] && String(u) === '/api/admin/tenant' && fetchMock.mock.calls[i][1]?.method === 'PUT');
+    const put = fetchMock.mock.calls.find((c: any) => String(c[0]).endsWith('/admin/tenant') && c[1]?.method === 'PUT');
     expect(put).toBeTruthy();
     expect(JSON.parse(put[1].body).base_currency).toBe('CHF');
   });
@@ -256,10 +256,11 @@ describe('AdminTenantPage', () => {
   });
 
   it('surfaces a server error as an alert', async () => {
-    fetchMock.mockImplementation(async (url: any) => {
+    fetchMock.mockImplementation(async (url: any, init?: any) => {
       const path = String(url).replace('/api', '');
-      if (path.startsWith('/admin/tenant?')) return jsonResponse(TENANT);
-      return jsonResponse({ error: 'update refused' }, 400);
+      if (path === '/admin/tenant' && init?.method === 'PUT') return jsonResponse({ error: 'update refused' }, 400);
+      if (path === '/admin/tenant' || path.startsWith('/admin/tenant?')) return jsonResponse(TENANT);
+      return jsonResponse({ error: 'Not found' }, 404);
     });
     render(<AdminTenantPage />);
     await waitFor(() => expect(screen.getByLabelText('Tenant name')).toBeTruthy());
