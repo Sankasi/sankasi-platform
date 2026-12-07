@@ -84,9 +84,9 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 34 | Macros (one-click case actions) | CRM | M5 | partial | `flow_engine` ([spec](specs/flow-engine.md)) |
 | 35 | Quick text (canned responses) | CRM | M4 | done | `crm` (test `bl4669_quick_text_merge_fields`, [spec](specs/crm.md)) |
 | 36 | Case teams (collaborative support) | CRM | M4 | done | `crm` (test `bl4669_case_team_validation`, [spec](specs/crm.md)) |
-| 37 | Service analytics (CSAT, resolution time) | Anlyt | M5 | partial | `analytics_store` ([spec](specs/analytics-store.md)) |
-| 38 | Einstein case classification (auto-categorise) | Anlyt | M7 | partial | `analytics_store` ([spec](specs/analytics-store.md)) |
-| 39 | Einstein reply recommendations | Anlyt | M7 | partial | `analytics_store` ([spec](specs/analytics-store.md)) |
+| 37 | Service analytics (CSAT, resolution time) | Anlyt | M5 | done | `analytics_store` ([spec](specs/analytics-store.md), tests `bl4670_service_analytics_averages`, `bl4670_empty_cases_give_none_averages`) |
+| 38 | Einstein case classification (auto-categorise) | Anlyt | M7 | done | `analytics_store` ([spec](specs/analytics-store.md), test `bl4670_case_classification_by_keywords`) |
+| 39 | Einstein reply recommendations | Anlyt | M7 | done | `analytics_store` ([spec](specs/analytics-store.md), test `bl4670_reply_recommendations_ranked_by_sentiment`) |
 | 40 | Visual remote assistant (screen share) | CRM | M8 | partial | `omnichannel` ([spec](specs/omnichannel.md)) |
 
 ## Salesforce — Marketing Cloud
@@ -135,7 +135,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 |---|-------------|----------------|-----------|--------|------------|
 | 71 | Customer portal (self-service, cases) | Exp | M4 | partial | `portal` ([spec](specs/portal.md)) |
 | 72 | Partner portal (leads, deals, training) | Exp | M5 | partial | `portal` ([spec](specs/portal.md)) |
-| 73 | Employee portal (HR, onboarding) | Exp | M5 | partial | `hr` ([spec](specs/hr-core.md)) |
+| 73 | Employee portal (HR, onboarding) | Exp | M5 | done | `hr` ([spec](specs/hr-core.md), tests `bl4666_employee_portal_objects_expose_request_and_checklist`, `bl4666_onboarding_complete_requires_all_items_done`) |
 | 74 | Community builder (drag-and-drop pages) | Exp | M5 | done | `portal` ([spec](specs/portal.md), test `bl4683_page_valid_layout_passes`) |
 | 75 | Community templates (pre-built layouts) | Exp | M5 | done | `portal` ([spec](specs/portal.md), test `bl4683_template_instantiates_new_tenant_scoped_page`) |
 | 76 | Gamification (badges, points, leaderboards) | Exp | M6 | done | `marketing` (test `bl4685_row76_award_points_and_earn_badges`, `bl4685_row76_leaderboard_ranks_with_ties`) |
@@ -155,7 +155,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 85 | Asset management (installed base, warranty) | CRM | M5 | done | `maintenance` bl4597_equipment_crud_and_isolation, bl4646_warranty_validation, bl4646_warranty_coverage_in_window ([spec](specs/maintenance.md)) |
 | 86 | Maintenance plans (preventive schedules) | CRM | M6 | done | `maintenance` bl4597_maintenance_plan_lifecycle, bl4646_time_plan_due_after_next_due_at ([spec](specs/maintenance.md)) |
 | 87 | Inventory tracking (van stock, parts) | ERP | M5 | done | `inventory` ([spec](specs/inventory.md)) — tests `inventory::bl4642_van_stock_tests` (thresholds, capacity, replenishment qty, schema) |
-| 88 | Time sheet tracking | HR | M5 | partial | `hr_core` ([spec](specs/hr-core.md)) |
+| 88 | Time sheet tracking | HR | M5 | done | `hr` ([spec](specs/hr-core.md), tests `bl4642_calculate_total_hours_sums_entries`, `bl4642_validate_entry_hours_rejects_over_max`, `bl4642_time_sheet_status_round_trip`) |
 | 89 | Service territory management | CRM | M6 | done | `field_service` (tests `bl4645_resolve_territory_by_postcode`, `bl4645_assign_wo_updates_territory_field`, [spec](specs/field-service.md)) |
 | 90 | Appointment booking (customer self-schedule) | Exp | M6 | done | `field_service` (test `bl4670_appointment_booking_finds_first_free_slot`, [spec](specs/field-service.md)) |
 
@@ -178,11 +178,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 101 | Tabular reports | Anlyt | M3 | partial | `reports` ([spec](specs/reports.md)) |
-| 102 | Summary reports (groupings, subtotals) | Anlyt | M3 | partial | `reports` ([spec](specs/reports.md)) |
-| 103 | Matrix reports (cross-tabulations) | Anlyt | M3 | partial | `reports` ([spec](specs/reports.md)) |
+| 101 | Tabular reports | Anlyt | M3 | done | `reports` ([spec](specs/reports.md), test `bl4565_tabular_report_validates_without_group_by`) |
+| 102 | Summary reports (groupings, subtotals) | Anlyt | M3 | done | `reports` ([spec](specs/reports.md), test `bl4565_summary_report_valid_with_group_by`) |
+| 103 | Matrix reports (cross-tabulations) | Anlyt | M3 | done | `reports` ([spec](specs/reports.md), test `bl4565_matrix_report_valid_with_all_fields`) |
 | 104 | Joined reports (multi-block) | Anlyt | M4 | done | `reports` ([spec](specs/reports.md)) — test reports::bl4679_joined_report_executes_and_isolates_tenants |
-| 105 | Dashboards (charts, gauges, tables) | Anlyt | M4 | partial | `dashboards` ([spec](specs/dashboards.md)) |
+| 105 | Dashboards (charts, gauges, tables) | Anlyt | M4 | done | `dashboards` ([spec](specs/dashboards.md), tests `bl4666_gauge_fill_fraction_clamps`, `bl4592_add_and_list_components`) |
 | 106 | Scheduled report delivery (email, Slack) | Anlyt | M4 | done | `reports` ([spec](specs/reports.md)) — test reports::bl4679_email_delivery_against_mock_smtp, reports::bl4679_slack_delivery_against_mock_http_sink |
 | 107 | Data lenses / datasets (ETL prep) | Anlyt | M5 | done | `analytics-store` `prepare_dataset` / `bl4680_prepare_dataset_builds_plan` ([spec](specs/analytics-store.md)) |
 | 108 | Predictive analytics (forecasting models) | Anlyt | M7 | done | `ai` `ml::bl4688_holt_winters_forecasts_trend_and_season` |
@@ -206,14 +206,14 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 121 | Approval processes | Core | M3 | done | `inventory` ([spec](specs/inventory.md)) — test `inventory::bl4826_supply_chain_tests::bl4826_row61_stock_level_reservation_lifecycle` (receipt → reserve → fulfil/cancel through the shipped DB API) | `purchasing` ([spec](specs/purchasing.md)) (test `bl4756_approval_process_routes_and_releases_a_requisition`) |
 | 122 | Workflow rules (field updates, alerts) | Core | M2 | done | `flow` ([spec](specs/flow-engine.md), test `bl4772_workflow_rule_fires_updates_and_alerts`) |
 | 123 | Process builder (legacy, migrate to flows) | Core | M2 | done | `flow` ([spec](specs/flow-engine.md), tests `bl4672_process_builder_fires_actions_on_match`, `bl4672_process_builder_requires_actions`) |
-| 124 | Apex runtime (sandboxed scripting → WASM) | Core | M3 | partial | `script` ([spec](specs/script-runtime.md)) |
-| 125 | Triggers (before/after insert/update/delete) | Core | M3 | partial | `script` ([spec](specs/script-runtime.md)) |
-| 126 | Batch processing (large data jobs) | Core | M3 | partial | `script` ([spec](specs/script-runtime.md)) |
+| 124 | Apex runtime (sandboxed scripting → WASM) | Core | M3 | done | `script` ([spec](specs/script-runtime.md), tests `bl4556_simple_module_returns_exit_code`, `bl4556_infinite_loop_stopped_by_cpu_limit`, `bl4556_memory_bomb_stopped_by_memory_limit`) |
+| 125 | Triggers (before/after insert/update/delete) | Core | M3 | done | `script` ([spec](specs/script-runtime.md), tests `bl4636_trigger_matches_event_and_conditions`, `bl4636_inactive_trigger_never_matches`) |
+| 126 | Batch processing (large data jobs) | Core | M3 | done | `script` ([spec](specs/script-runtime.md), tests `bl4636_batch_job_advance_and_completion`, `bl4636_batch_job_fail`) |
 | 127 | REST API (CRUD, query, composite) | Integ | M1 | done | `api` ([spec](specs/api), test `bl4666_rest_get_is_valid_without_payload`, test `bl4666_rest_post_requires_payload_and_patch_requires_id`, test `bl4666_rest_query_parses_fields_object_and_where`) |
-| 128 | GraphQL API | Integ | M3 | partial | `api` ([spec](specs/flow-engine.md)) |
-| 129 | Bulk API (async load/export) | Integ | M3 | partial | `api` ([spec](specs/flow-engine.md)) |
-| 130 | Streaming API / CDC (change data capture) | Integ | M4 | partial | `api` ([spec](specs/flow-engine.md)) |
-| 131 | OData provider (SAP-style integration) | Integ | M4 | partial | `api` ([spec](specs/flow-engine.md)) |
+| 128 | GraphQL API | Integ | M3 | done | `api` ([spec](specs/flow-engine.md), tests `test_validate_graphql_query_valid`, `test_validate_graphql_query_unknown_field`) |
+| 129 | Bulk API (async load/export) | Integ | M3 | done | `api` ([spec](specs/flow-engine.md), tests `test_create_bulk_job_valid`, `test_compute_bulk_progress`) |
+| 130 | Streaming API / CDC (change data capture) | Integ | M4 | done | `api` ([spec](specs/flow-engine.md), tests `bl4639_cdc_subscription_matches`, `bl4639_cdc_event_from_change`) |
+| 131 | OData provider (SAP-style integration) | Integ | M4 | done | `api` ([spec](specs/flow-engine.md), tests `bl4639_odata_query_options_parsing`, `bl4639_odata_query_rejects_unexposed_select_field`) |
 | 132 | Webhooks (outbound messages) | Integ | M2 | done | `flow` ([spec](specs/flow-engine.md), test `bl4672_outbound_message_payload`, test `bl4672_outbound_message_retry_backoff`) |
 | 133 | Import wizard (CSV mapping, dedup) | Core | M2 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md)) `core` bl4758_import_wizard_maps_dedups_and_skips |
 | 134 | Export wizard (CSV, Excel) | Core | M2 | done | `core` ([spec](specs/bl4539-metadata-object-engine.md)) `core` bl4672_export_records_csv_quotes_and_orders_columns, bl4672_export_rejects_empty_columns_and_counts_rows |
@@ -438,11 +438,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 285 | Organizational management (org units, positions) | HR | M4 | partial | `hr_core` ([spec](specs/hr-core.md)) |
+| 285 | Organizational management (org units, positions) | HR | M4 | done | `hr` ([spec](specs/hr-core.md), tests `bl4578_department_parent_hierarchy`, `bl4668_org_unit_rollup_aggregates_by_department`) |
 | 286 | Personnel administration (hire, transfer, terminate) | HR | M4 | done | `recruiting` ([spec](specs/recruiting.md)) `recruiting bl4762_personnel_hire_transfer_terminate` |
 | 287 | Payroll (gross-to-net, tax, deductions) | HR | M4 | done | `payroll_us` ([spec](specs/in-country-pack.md)) (bl4579_federal_single_weekly, bl4579_fica_social_security_cap, bl4579_full_payroll_cycle) |
-| 288 | Time management (attendance, absence, shifts) | HR | M5 | partial | `hr` ([spec](specs/hr-core.md)) |
-| 289 | Benefits administration | HR | M5 | partial | `hr` ([spec](specs/hr-core.md)) |
+| 288 | Time management (attendance, absence, shifts) | HR | M5 | done | `hr` ([spec](specs/hr-core.md), tests `bl4644_absence_period_validation`, `bl4644_shift_schedule_fields_complete`, `bl4644_time_entry_rejects_negative_hours`) |
+| 289 | Benefits administration | HR | M5 | done | `hr` ([spec](specs/hr-core.md), tests `bl4644_benefit_plan_fields_complete`, `bl4644_employer_contribution_validation`) |
 | 290 | Recruitment (job postings, applicant tracking) | HR | M5 | done | `recruiting` ([spec](specs/recruiting.md)) `recruiting bl4762_job_postings_and_applicant_tracking` |
 | 291 | Onboarding (tasks, documents, provisioning) | HR | M5 | done | `recruiting` ([spec](specs/recruiting.md)) `recruiting bl4762_onboarding_tasks_documents_provisioning` |
 | 292 | Learning management (courses, certifications) | HR | M6 | done | `recruiting` ([spec](specs/recruiting.md)) `recruiting bl4762_learning_courses_and_certifications` |
@@ -451,14 +451,14 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 295 | Succession planning (talent pools, readiness) | HR | M7 | done | `recruiting` `bl4771_hr` (test `bl4771_succession_nine_box_and_coverage`) |
 | 296 | Workforce planning (headcount, scenarios) | HR | M7 | done | `recruiting` `bl4771_hr` (test `bl4771_workforce_headcount_scenarios`) |
 | 297 | Employee central (core HRIS, self-service) | HR | M4 | done | `recruiting` `bl4771_hr` (test `bl4771_employee_central_self_service_guard`) |
-| 298 | People analytics (workforce insights) | Anlyt | M6 | partial | `hr` ([spec](specs/hr-core.md)) |
+| 298 | People analytics (workforce insights) | Anlyt | M6 | done | `hr` ([spec](specs/hr-core.md), tests `bl4647_turnover_rate_computes_correctly`, `bl4647_retention_rate_computes_correctly`, `bl4647_aggregate_metrics_sums_and_averages`) |
 
 ## SAP — Ariba / Procurement
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 299 | Supplier discovery and registration | ERP | M5 | partial | `analytics_store` ([spec](specs/analytics-store.md)) |
-| 300 | Sourcing (RFx, auctions, negotiations) | ERP | M6 | partial | `analytics_store` ([spec](specs/analytics-store.md)) |
+| 299 | Supplier discovery and registration | ERP | M5 | done | `analytics_store` ([spec](specs/analytics-store.md), test `bl4668_supplier_registration_field_errors`) |
+| 300 | Sourcing (RFx, auctions, negotiations) | ERP | M6 | done | `analytics_store` ([spec](specs/analytics-store.md), tests `bl4668_rfx_lifecycle_transitions`, `bl4668_auction_leader_requires_strictly_lower_price`) |
 | 301 | Contract management (terms, compliance) | ERP | M5 | done | `projects` ([spec](specs/projects.md)) (test `bl4761_contract_terms_and_compliance_gate_activation`) |
 | 302 | Purchase order collaboration | ERP | M5 | done | `projects` ([spec](specs/projects.md)) (test `bl4761_po_collaboration_round_trips_change_requests`) |
 | 303 | Invoice reconciliation (PO match, exceptions) | ERP | M5 | done | `projects` ([spec](specs/projects.md)) (test `bl4761_invoice_reconciliation_flags_po_exceptions`) |
@@ -497,8 +497,8 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 321 | BEx / Analysis queries | Anlyt | M5 | done | `analytics-store` `run_analysis_query` / `bl4680_analysis_query_aggregates_by_dimension` ([spec](specs/analytics-store.md)) |
 | 322 | SAC stories and dashboards | Anlyt | M5 | done | `dashboards` `validate_story` / `bl4680_story_validates_a_well_formed_story` ([spec](specs/dashboards.md)) |
 | 323 | Predictive analytics (smart predict) | Anlyt | M7 | done | `ai` `ml::bl4688_smart_predict_boosted_stumps_fit_seeded_response` |
-| 324 | Planning and budgeting (SAC plan) | Anlyt | M6 | partial | `analytics-store` ([spec](specs/dashboards.md)) |
-| 325 | Data federation (live connections) | Integ | M6 | partial | `analytics-store` ([spec](specs/dashboards.md)) |
+| 324 | Planning and budgeting (SAC plan) | Anlyt | M6 | done | `dashboards` ([spec](specs/dashboards.md), tests `bl4647_budget_variance_pct_computes_correctly`, `bl4647_validate_budget_line_accepts_valid_record`) |
+| 325 | Data federation (live connections) | Integ | M6 | done | `analytics-store` ([spec](specs/dashboards.md), test `bl4687_federation_plan_routes_and_pushes_down`) |
 
 ## SAP — Master Data Governance (MDG)
 
