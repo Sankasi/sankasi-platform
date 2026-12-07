@@ -117,29 +117,27 @@ pub async fn list_users(
     let (page, size) = page_bounds(&params);
     let pattern = like_pattern(&params);
     let offset = (page - 1) * size;
-    let rows: Vec<UserRow> =
-        sqlx::query_as(
-            "SELECT u.id, u.email, u.created_at, p.label, m.tenant_id::text
+    let rows: Vec<UserRow> = sqlx::query_as(
+        "SELECT u.id, u.email, u.created_at, p.label, m.tenant_id::text
              FROM platform_user u
              LEFT JOIN platform_membership m ON m.user_id = u.id
              LEFT JOIN platform_profile p ON p.id = m.profile_id
              WHERE u.email ILIKE $1
              ORDER BY u.created_at, u.email
              LIMIT $2 OFFSET $3",
-        )
-        .bind(&pattern)
-        .bind(size)
-        .bind(offset)
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
-    let total: (i64,) = sqlx::query_as(
-        "SELECT count(*) FROM platform_user u WHERE u.email ILIKE $1",
     )
     .bind(&pattern)
-    .fetch_one(&pool)
+    .bind(size)
+    .bind(offset)
+    .fetch_all(&pool)
     .await
-    .unwrap_or((0,));
+    .unwrap_or_default();
+    let total: (i64,) =
+        sqlx::query_as("SELECT count(*) FROM platform_user u WHERE u.email ILIKE $1")
+            .bind(&pattern)
+            .fetch_one(&pool)
+            .await
+            .unwrap_or((0,));
     let users: Vec<serde_json::Value> = rows
         .into_iter()
         .map(|(id, email, created_at, profile, tenant_id)| {
@@ -153,7 +151,8 @@ pub async fn list_users(
             })
         })
         .collect();
-    Json(json!({ "records": users, "total": total.0, "page": page, "page_size": size })).into_response()
+    Json(json!({ "records": users, "total": total.0, "page": page, "page_size": size }))
+        .into_response()
 }
 
 // ---------------------------------------------------------------------------
@@ -193,10 +192,18 @@ pub async fn list_profiles(
             .into_iter()
             .map(|(object, c, r, u, d)| {
                 let mut letters = String::new();
-                if c { letters.push('C'); }
-                if r { letters.push('R'); }
-                if u { letters.push('U'); }
-                if d { letters.push('D'); }
+                if c {
+                    letters.push('C');
+                }
+                if r {
+                    letters.push('R');
+                }
+                if u {
+                    letters.push('U');
+                }
+                if d {
+                    letters.push('D');
+                }
                 json!({ "object": object, "permissions": letters })
             })
             .collect();
@@ -227,10 +234,18 @@ pub async fn list_profiles(
             .into_iter()
             .map(|(object, c, r, u, d)| {
                 let mut letters = String::new();
-                if c { letters.push('C'); }
-                if r { letters.push('R'); }
-                if u { letters.push('U'); }
-                if d { letters.push('D'); }
+                if c {
+                    letters.push('C');
+                }
+                if r {
+                    letters.push('R');
+                }
+                if u {
+                    letters.push('U');
+                }
+                if d {
+                    letters.push('D');
+                }
                 json!({ "object": object, "permissions": letters })
             })
             .collect();
@@ -247,10 +262,22 @@ pub async fn list_profiles(
 // Segregation of duties (grc-sod over real permission assignments)
 // ---------------------------------------------------------------------------
 
-type UserRow = (Uuid, String, chrono::DateTime<chrono::Utc>, Option<String>, Option<String>);
+type UserRow = (
+    Uuid,
+    String,
+    chrono::DateTime<chrono::Utc>,
+    Option<String>,
+    Option<String>,
+);
 type AuditRow = (
-    i64, Uuid, String, String, Option<String>, Option<serde_json::Value>,
-    Option<serde_json::Value>, chrono::DateTime<chrono::Utc>,
+    i64,
+    Uuid,
+    String,
+    String,
+    Option<String>,
+    Option<serde_json::Value>,
+    Option<serde_json::Value>,
+    chrono::DateTime<chrono::Utc>,
 );
 
 fn risk_level_of(s: &str) -> sankasi_grc_sod::RiskLevel {
@@ -289,22 +316,25 @@ pub async fn list_sod(
     .fetch_all(&pool)
     .await
     .unwrap_or_default();
-    let mut grc_rules: Vec<(sankasi_grc_sod::SodRule, Vec<sankasi_grc_sod::SodRuleMember>)> =
-        Vec::new();
+    let mut grc_rules: Vec<(
+        sankasi_grc_sod::SodRule,
+        Vec<sankasi_grc_sod::SodRuleMember>,
+    )> = Vec::new();
     let mut rule_meta: Vec<(Uuid, String, String, String)> = Vec::new(); // id, name, type, risk
-    let risk: Vec<(String,)> = sqlx::query_as("SELECT risk_level FROM sod_rule WHERE ($1::uuid IS NULL OR tenant_id = $1) ORDER BY name")
-        .bind(params.tenant_id)
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
+    let risk: Vec<(String,)> = sqlx::query_as(
+        "SELECT risk_level FROM sod_rule WHERE ($1::uuid IS NULL OR tenant_id = $1) ORDER BY name",
+    )
+    .bind(params.tenant_id)
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
     for (i, (id, name, _desc, is_active, rtype)) in rules.iter().enumerate() {
-        let members: Vec<(Uuid,)> = sqlx::query_as(
-            "SELECT permission_set_id FROM sod_rule_member WHERE sod_rule_id = $1",
-        )
-        .bind(id)
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
+        let members: Vec<(Uuid,)> =
+            sqlx::query_as("SELECT permission_set_id FROM sod_rule_member WHERE sod_rule_id = $1")
+                .bind(id)
+                .fetch_all(&pool)
+                .await
+                .unwrap_or_default();
         let now = chrono::Utc::now();
         let grc_rule = sankasi_grc_sod::SodRule {
             id: *id,
@@ -327,16 +357,20 @@ pub async fn list_sod(
                 permission_set_id: ps,
             })
             .collect();
-        rule_meta.push((*id, name.clone(), rtype.clone(), risk.get(i).map(|r| r.0.clone()).unwrap_or_default()));
+        rule_meta.push((
+            *id,
+            name.clone(),
+            rtype.clone(),
+            risk.get(i).map(|r| r.0.clone()).unwrap_or_default(),
+        ));
         grc_rules.push((grc_rule, grc_members));
     }
     // users and their permission sets
-    let users: Vec<(Uuid, String)> = sqlx::query_as(
-        "SELECT u.id, u.email FROM platform_user u ORDER BY u.email",
-    )
-    .fetch_all(&pool)
-    .await
-    .unwrap_or_default();
+    let users: Vec<(Uuid, String)> =
+        sqlx::query_as("SELECT u.id, u.email FROM platform_user u ORDER BY u.email")
+            .fetch_all(&pool)
+            .await
+            .unwrap_or_default();
     let mut violations: Vec<serde_json::Value> = Vec::new();
     for (user_id, email) in users {
         let held: Vec<(Uuid,)> = sqlx::query_as(
@@ -353,7 +387,9 @@ pub async fn list_sod(
         let preventive = sankasi_grc_sod::check_sod_violations(&held, &grc_rules);
         let detective = sankasi_grc_sod::detect_sod_violations(&held, &grc_rules);
         for rule_id in preventive.into_iter().chain(detective) {
-            if let Some((id, name, rtype, risk)) = rule_meta.iter().find(|(rid, _, _, _)| *rid == rule_id) {
+            if let Some((id, name, rtype, risk)) =
+                rule_meta.iter().find(|(rid, _, _, _)| *rid == rule_id)
+            {
                 violations.push(json!({
                     "user_id": user_id,
                     "user_email": email,
@@ -412,20 +448,23 @@ pub async fn list_audit(
     .unwrap_or((0,));
     let events: Vec<serde_json::Value> = rows
         .into_iter()
-        .map(|(seq, actor, action, entity, entity_id, before, after, created)| {
-            json!({
-                "seq": seq,
-                "actor_id": actor,
-                "action": action,
-                "entity": entity,
-                "entity_id": entity_id,
-                "before": before,
-                "after": after,
-                "created_at": created.to_rfc3339(),
-            })
-        })
+        .map(
+            |(seq, actor, action, entity, entity_id, before, after, created)| {
+                json!({
+                    "seq": seq,
+                    "actor_id": actor,
+                    "action": action,
+                    "entity": entity,
+                    "entity_id": entity_id,
+                    "before": before,
+                    "after": after,
+                    "created_at": created.to_rfc3339(),
+                })
+            },
+        )
         .collect();
-    Json(json!({ "records": events, "total": total.0, "page": page, "page_size": size })).into_response()
+    Json(json!({ "records": events, "total": total.0, "page": page, "page_size": size }))
+        .into_response()
 }
 
 // ---------------------------------------------------------------------------
@@ -561,17 +600,23 @@ mod tests {
     }
 
     async fn test_pool() -> PgPool {
-        let url = std::env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "postgres://sankasi:sankasi_test_password@localhost:5499/sankasi_test".into());
+        let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
+            "postgres://sankasi:sankasi_test_password@localhost:5499/sankasi_test".into()
+        });
         sqlx::PgPool::connect(&url).await.expect("connect test db")
     }
 
     /// Seed the schema and one of each row; returns (tenant, user, profile, ps1, ps2).
     async fn seed(pool: &PgPool) -> (Uuid, Uuid, Uuid, Uuid, Uuid) {
         let tag = format!("bl4783_{}", Uuid::new_v4().simple());
-        sankasi_core::security::setup_security_schema(pool).await.expect("security schema");
+        sankasi_core::security::setup_security_schema(pool)
+            .await
+            .expect("security schema");
         // the hash-chained audit table via the crate's own DDL
-        sqlx::raw_sql(sankasi_audit::CREATE_AUDIT_TABLE_SQL).execute(pool).await.expect("audit table");
+        sqlx::raw_sql(sankasi_audit::CREATE_AUDIT_TABLE_SQL)
+            .execute(pool)
+            .await
+            .expect("audit table");
         ensure_admin_schema(pool).await.expect("admin schema");
 
         let (tenant_id,): (Uuid,) = sqlx::query_as(
@@ -583,7 +628,9 @@ mod tests {
             "INSERT INTO platform_user (email, password_hash) VALUES ($1, 'h') RETURNING id",
         )
         .bind(format!("{tag}@sankasi.test"))
-        .fetch_one(pool).await.expect("user");
+        .fetch_one(pool)
+        .await
+        .expect("user");
         let (profile_id,): (Uuid,) = sqlx::query_as(
             "INSERT INTO platform_profile (tenant_id, api_name, label) VALUES ($1, $2, $3) RETURNING id",
         )
@@ -594,8 +641,12 @@ mod tests {
         sqlx::query(
             "INSERT INTO platform_membership (user_id, tenant_id, profile_id) VALUES ($1, $2, $3)",
         )
-        .bind(user_id).bind(tenant_id).bind(profile_id)
-        .execute(pool).await.expect("membership");
+        .bind(user_id)
+        .bind(tenant_id)
+        .bind(profile_id)
+        .execute(pool)
+        .await
+        .expect("membership");
         sqlx::query(
             "INSERT INTO platform_profile_object_perm (profile_id, object_api, can_create, can_read, can_update, can_delete)
              VALUES ($1, 'account', FALSE, TRUE, TRUE, FALSE)",
@@ -625,7 +676,9 @@ mod tests {
             .await
             .unwrap();
         let status = res.status();
-        let body = axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap();
+        let body = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let json = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
         (status, json)
     }
@@ -638,21 +691,28 @@ mod tests {
         let state = AdminState::new(Some(pool.clone()));
         // filter by the seeded email so other suites' users cannot push the
         // seeded row off the default page
-        let (email,): (String,) = sqlx::query_as(
-            "SELECT email FROM platform_user WHERE id = $1",
-        )
-        .bind(user)
-        .fetch_one(&pool)
-        .await
-        .expect("seeded email");
+        let (email,): (String,) = sqlx::query_as("SELECT email FROM platform_user WHERE id = $1")
+            .bind(user)
+            .fetch_one(&pool)
+            .await
+            .expect("seeded email");
         let (status, body) = get(&format!("/api/admin/users?q={email}"), &state).await;
         assert_eq!(status, StatusCode::OK);
         assert!(body["total"].as_i64().unwrap() >= 1, "users listed: {body}");
-        let rec = body["records"].as_array().unwrap()
-            .iter().find(|r| r["id"].as_str() == Some(&user.to_string()))
+        let rec = body["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"].as_str() == Some(&user.to_string()))
             .expect("the seeded user is listed");
-        assert!(rec["email"].as_str().unwrap().ends_with("@sankasi.test"), "the seeded email is listed: {rec}");
-        assert!(rec["profile"].is_string(), "the membership profile is attached: {rec}");
+        assert!(
+            rec["email"].as_str().unwrap().ends_with("@sankasi.test"),
+            "the seeded email is listed: {rec}"
+        );
+        assert!(
+            rec["profile"].is_string(),
+            "the membership profile is attached: {rec}"
+        );
     }
 
     /// The roles page lists profiles and permission sets with object grants.
@@ -664,12 +724,24 @@ mod tests {
         let (status, body) = get("/api/admin/profiles", &state).await;
         assert_eq!(status, StatusCode::OK);
         let recs = body["records"].as_array().unwrap();
-        let prof = recs.iter().find(|r| r["id"].as_str() == Some(&profile.to_string())).expect("profile listed");
+        let prof = recs
+            .iter()
+            .find(|r| r["id"].as_str() == Some(&profile.to_string()))
+            .expect("profile listed");
         assert_eq!(prof["kind"].as_str().unwrap(), "profile");
-        assert!(prof["object_permissions"].as_array().unwrap().iter()
-            .any(|p| p["object"].as_str() == Some("account") && p["permissions"].as_str().unwrap().contains('R')),
-            "profile object grants shown: {prof}");
-        let ps = recs.iter().find(|r| r["id"].as_str() == Some(&ps1.to_string())).expect("permission set listed");
+        assert!(
+            prof["object_permissions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["object"].as_str() == Some("account")
+                    && p["permissions"].as_str().unwrap().contains('R')),
+            "profile object grants shown: {prof}"
+        );
+        let ps = recs
+            .iter()
+            .find(|r| r["id"].as_str() == Some(&ps1.to_string()))
+            .expect("permission set listed");
         assert_eq!(ps["kind"].as_str().unwrap(), "permission_set");
     }
 
@@ -698,19 +770,27 @@ mod tests {
         let (status, body) = get(&format!("/api/admin/sod?tenant_id={tenant}"), &state).await;
         assert_eq!(status, StatusCode::OK);
         let v = body["violations"].as_array().unwrap();
-        assert!(v.iter().any(|x| x["user_id"].as_str() == Some(&user.to_string())
-            && x["rule_id"].as_str() == Some(&rule_id.to_string())
-            && x["risk_level"].as_str() == Some("critical")),
-            "the conflict is reported: {body}");
+        assert!(
+            v.iter()
+                .any(|x| x["user_id"].as_str() == Some(&user.to_string())
+                    && x["rule_id"].as_str() == Some(&rule_id.to_string())
+                    && x["risk_level"].as_str() == Some("critical")),
+            "the conflict is reported: {body}"
+        );
 
         // removing one of the two conflicting sets clears the violation
         sqlx::query("DELETE FROM platform_user_permission_set WHERE user_id = $1 AND permission_set_id = $2")
             .bind(user).bind(ps2)
             .execute(&pool).await.expect("unassign");
         let (_, body2) = get(&format!("/api/admin/sod?tenant_id={tenant}"), &state).await;
-        assert!(body2["violations"].as_array().unwrap().iter()
-            .all(|x| x["user_id"].as_str() != Some(&user.to_string())),
-            "no violation remains after unassignment: {body2}");
+        assert!(
+            body2["violations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|x| x["user_id"].as_str() != Some(&user.to_string())),
+            "no violation remains after unassignment: {body2}"
+        );
     }
 
     /// The audit viewer lists events appended through the shipped hash-chain
@@ -732,7 +812,9 @@ mod tests {
                     before_json: None,
                     after_json: Some(serde_json::json!({"action": action})),
                 },
-            ).await.expect("append");
+            )
+            .await
+            .expect("append");
         }
         tx.commit().await.expect("commit");
 
@@ -741,12 +823,28 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let recs = body["records"].as_array().unwrap();
         assert_eq!(recs.len(), 2, "both events listed: {body}");
-        assert_eq!(recs[0]["action"].as_str().unwrap(), "bl4783.export", "newest first");
-        assert_eq!(recs[0]["after"]["action"].as_str().unwrap(), "bl4783.export", "after payload kept");
+        assert_eq!(
+            recs[0]["action"].as_str().unwrap(),
+            "bl4783.export",
+            "newest first"
+        );
+        assert_eq!(
+            recs[0]["after"]["action"].as_str().unwrap(),
+            "bl4783.export",
+            "after payload kept"
+        );
 
-        let (_, filtered) = get(&format!("/api/admin/audit?tenant_id={tenant}&q=export"), &state).await;
+        let (_, filtered) = get(
+            &format!("/api/admin/audit?tenant_id={tenant}&q=export"),
+            &state,
+        )
+        .await;
         let fr = filtered["records"].as_array().unwrap();
-        assert_eq!(fr.len(), 1, "the filter keeps only the export event: {filtered}");
+        assert_eq!(
+            fr.len(),
+            1,
+            "the filter keeps only the export event: {filtered}"
+        );
     }
 
     /// Tenant settings: GET returns the seeded row and PUT updates it; an
@@ -768,12 +866,15 @@ mod tests {
                     .method("PUT")
                     .uri("/api/admin/tenant")
                     .header("content-type", "application/json")
-                    .body(Body::from(serde_json::json!({
-                        "id": tenant,
-                        "base_currency": "EUR",
-                        "time_zone": "Europe/Berlin",
-                        "fiscal_year_end_month": 6
-                    }).to_string()))
+                    .body(Body::from(
+                        serde_json::json!({
+                            "id": tenant,
+                            "base_currency": "EUR",
+                            "time_zone": "Europe/Berlin",
+                            "fiscal_year_end_month": 6
+                        })
+                        .to_string(),
+                    ))
                     .unwrap(),
             )
             .await
@@ -791,10 +892,13 @@ mod tests {
                     .method("PUT")
                     .uri("/api/admin/tenant")
                     .header("content-type", "application/json")
-                    .body(Body::from(serde_json::json!({
-                        "id": tenant,
-                        "fiscal_year_end_month": 13
-                    }).to_string()))
+                    .body(Body::from(
+                        serde_json::json!({
+                            "id": tenant,
+                            "fiscal_year_end_month": 13
+                        })
+                        .to_string(),
+                    ))
                     .unwrap(),
             )
             .await
@@ -802,7 +906,11 @@ mod tests {
         assert_eq!(res.status(), StatusCode::BAD_REQUEST);
 
         // unknown tenant 404s on read
-        let (status, _) = get(&format!("/api/admin/tenant?tenant_id={}", Uuid::new_v4()), &state).await;
+        let (status, _) = get(
+            &format!("/api/admin/tenant?tenant_id={}", Uuid::new_v4()),
+            &state,
+        )
+        .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
@@ -811,10 +919,19 @@ mod tests {
     #[tokio::test]
     async fn bl4783_admin_endpoints_say_503_without_a_database() {
         let state = AdminState::new(None);
-        for uri in ["/api/admin/users", "/api/admin/profiles", "/api/admin/sod", "/api/admin/audit", "/api/admin/tenant"] {
+        for uri in [
+            "/api/admin/users",
+            "/api/admin/profiles",
+            "/api/admin/sod",
+            "/api/admin/audit",
+            "/api/admin/tenant",
+        ] {
             let (status, body) = get(uri, &state).await;
             assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{uri}");
-            assert!(body["error"].as_str().unwrap().contains("DATABASE_URL"), "{uri}: {body}");
+            assert!(
+                body["error"].as_str().unwrap().contains("DATABASE_URL"),
+                "{uri}: {body}"
+            );
         }
     }
 }

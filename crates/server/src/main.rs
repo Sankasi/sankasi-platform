@@ -58,10 +58,10 @@ struct ExecuteScriptResponse {
 
 pub mod service_api;
 
-/// BL4784: home dashboards — role-based KPI tiles and per-user saved layouts.
-pub mod dashboards_api;
 /// BL4783: admin and security endpoints (users, profiles, SoD, audit, tenant settings).
 pub mod admin_api;
+/// BL4784: home dashboards — role-based KPI tiles and per-user saved layouts.
+pub mod dashboards_api;
 
 #[tokio::main]
 async fn main() {
