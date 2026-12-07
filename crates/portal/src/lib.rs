@@ -1226,14 +1226,18 @@ mod bl4828_portal_e2e_tests {
     use super::*;
 
     async fn setup() -> PgPool {
-        let url = std::env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "postgres://sankasi:sankasi@localhost:5432/sankasi_test".into());
-        let pool = PgPool::connect(&url).await.expect("connect");
-        // BL4828: serialise schema DDL across nextest processes on the shared
-        // test DB (parallel CREATE TABLE raced in pg_type duplicate key).
-        sqlx::query("SELECT pg_advisory_lock(84520126)").execute(&pool).await.unwrap();
+        // BL4841: per-test-process schema isolation (advisory lock kept for
+        // serialised portal DDL across nextest processes).
+        let pool = sankasi_db::testutil::test_pool().await;
+        sqlx::query("SELECT pg_advisory_lock(84520126)")
+            .execute(&pool)
+            .await
+            .unwrap();
         let res = setup_portal_schema(&pool).await;
-        sqlx::query("SELECT pg_advisory_unlock(84520126)").execute(&pool).await.unwrap();
+        sqlx::query("SELECT pg_advisory_unlock(84520126)")
+            .execute(&pool)
+            .await
+            .unwrap();
         res.expect("setup schema");
         pool
     }
@@ -1245,26 +1249,59 @@ mod bl4828_portal_e2e_tests {
         let pool = setup().await;
         let tenant = uuid::Uuid::new_v4();
         let portal_id = create_portal(
-            &pool, tenant, "self-service-bl4828", "Customer Community", PortalType::Customer,
-            "community-bl4828.example.com", serde_json::json!({"accent": "#273A56"}),
-        ).await.unwrap();
+            &pool,
+            tenant,
+            "self-service-bl4828",
+            "Customer Community",
+            PortalType::Customer,
+            "community-bl4828.example.com",
+            serde_json::json!({"accent": "#273A56"}),
+        )
+        .await
+        .unwrap();
 
         let email = format!("ann-{}@example.com", uuid::Uuid::new_v4());
-        let user_id = register_external_user(&pool, tenant, &CreateExternalUserInput {
-            portal_id, email: email.clone(), password: "correct-horse-battery".into(),
-            first_name: "Ann".into(), last_name: "Lee".into(), contact_id: None, account_id: None,
-        }).await.unwrap();
+        let user_id = register_external_user(
+            &pool,
+            tenant,
+            &CreateExternalUserInput {
+                portal_id,
+                email: email.clone(),
+                password: "correct-horse-battery".into(),
+                first_name: "Ann".into(),
+                last_name: "Lee".into(),
+                contact_id: None,
+                account_id: None,
+            },
+        )
+        .await
+        .unwrap();
 
         // Wrong password fails; right one returns the user.
-        assert!(matches!(authenticate_external_user(&pool, portal_id, &email, "wrong").await, Err(PortalError::AuthFailed)));
-        let user = authenticate_external_user(&pool, portal_id, &email, "correct-horse-battery").await.unwrap();
+        assert!(matches!(
+            authenticate_external_user(&pool, portal_id, &email, "wrong").await,
+            Err(PortalError::AuthFailed)
+        ));
+        let user = authenticate_external_user(&pool, portal_id, &email, "correct-horse-battery")
+            .await
+            .unwrap();
         assert_eq!(user.id, user_id);
 
-        let case_id = submit_case(&pool, tenant, user_id, &CreateCaseInput {
-            subject: "Cannot reset password".into(), description: "The reset email never arrives.".into(),
-            priority: Some("high".into()),
-        }).await.unwrap();
-        add_case_comment(&pool, case_id, user_id, "Still waiting after two days.").await.unwrap();
+        let case_id = submit_case(
+            &pool,
+            tenant,
+            user_id,
+            &CreateCaseInput {
+                subject: "Cannot reset password".into(),
+                description: "The reset email never arrives.".into(),
+                priority: Some("high".into()),
+            },
+        )
+        .await
+        .unwrap();
+        add_case_comment(&pool, case_id, user_id, "Still waiting after two days.")
+            .await
+            .unwrap();
 
         let cases = list_cases_for_user(&pool, user_id).await.unwrap();
         assert_eq!(cases.len(), 1);
@@ -1275,10 +1312,21 @@ mod bl4828_portal_e2e_tests {
         assert!(comments[0].body.contains("two days"));
 
         // A second user cannot see the first user's case.
-        let other = register_external_user(&pool, tenant, &CreateExternalUserInput {
-            portal_id, email: format!("bob-{}@example.com", uuid::Uuid::new_v4()), password: "another-secret".into(),
-            first_name: "Bob".into(), last_name: "Chan".into(), contact_id: None, account_id: None,
-        }).await.unwrap();
+        let other = register_external_user(
+            &pool,
+            tenant,
+            &CreateExternalUserInput {
+                portal_id,
+                email: format!("bob-{}@example.com", uuid::Uuid::new_v4()),
+                password: "another-secret".into(),
+                first_name: "Bob".into(),
+                last_name: "Chan".into(),
+                contact_id: None,
+                account_id: None,
+            },
+        )
+        .await
+        .unwrap();
         assert!(list_cases_for_user(&pool, other).await.unwrap().is_empty());
     }
 
@@ -1289,24 +1337,51 @@ mod bl4828_portal_e2e_tests {
         let pool = setup().await;
         let tenant = uuid::Uuid::new_v4();
         let partner_portal = create_portal(
-            &pool, tenant, "partner-bl4828", "Partner Portal", PortalType::Partner,
-            "partners-bl4828.example.com", serde_json::json!({}),
-        ).await.unwrap();
+            &pool,
+            tenant,
+            "partner-bl4828",
+            "Partner Portal",
+            PortalType::Partner,
+            "partners-bl4828.example.com",
+            serde_json::json!({}),
+        )
+        .await
+        .unwrap();
 
         let email = format!("p-{}@example.com", uuid::Uuid::new_v4());
-        let partner = register_external_user(&pool, tenant, &CreateExternalUserInput {
-            portal_id: partner_portal, email: email.clone(), password: "partner-pass-1".into(),
-            first_name: "Pat".into(), last_name: "Kim".into(), contact_id: None, account_id: None,
-        }).await.unwrap();
+        let partner = register_external_user(
+            &pool,
+            tenant,
+            &CreateExternalUserInput {
+                portal_id: partner_portal,
+                email: email.clone(),
+                password: "partner-pass-1".into(),
+                first_name: "Pat".into(),
+                last_name: "Kim".into(),
+                contact_id: None,
+                account_id: None,
+            },
+        )
+        .await
+        .unwrap();
 
         // Partner signs in and registers a deal as a case subject.
-        let user = authenticate_external_user(&pool, partner_portal, &email, "partner-pass-1").await.unwrap();
+        let user = authenticate_external_user(&pool, partner_portal, &email, "partner-pass-1")
+            .await
+            .unwrap();
         assert_eq!(user.id, partner);
-        let deal_id = submit_case(&pool, tenant, partner, &CreateCaseInput {
-            subject: "Deal registration — Acme renewal".into(),
-            description: "Partner deal for Acme, expected close next quarter.".into(),
-            priority: None,
-        }).await.unwrap();
+        let deal_id = submit_case(
+            &pool,
+            tenant,
+            partner,
+            &CreateCaseInput {
+                subject: "Deal registration — Acme renewal".into(),
+                description: "Partner deal for Acme, expected close next quarter.".into(),
+                priority: None,
+            },
+        )
+        .await
+        .unwrap();
         let deals = list_cases_for_user(&pool, partner).await.unwrap();
         assert_eq!(deals.len(), 1);
         assert_eq!(deals[0].id, deal_id);

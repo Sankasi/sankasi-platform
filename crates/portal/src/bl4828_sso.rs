@@ -162,13 +162,21 @@ mod bl4828_row78_tests {
         let mut noscope = idp();
         noscope.scopes = vec!["email".into()];
         assert!(validate_idp_config(&noscope).is_err(), "oidc needs openid");
-        let url = build_authorize_url(&idp(), "https://idp.example.com/authorize", "state-1234567890abcdef", "challenge-xyz").unwrap();
+        let url = build_authorize_url(
+            &idp(),
+            "https://idp.example.com/authorize",
+            "state-1234567890abcdef",
+            "challenge-xyz",
+        )
+        .unwrap();
         assert!(url.starts_with("https://idp.example.com/authorize?"));
         assert!(url.contains("client_id=portal-community"));
         assert!(url.contains("state=state-1234567890abcdef"));
         assert!(url.contains("code_challenge_method=S256"));
         assert!(url.contains("scope=openid%20email%20profile"));
-        assert!(build_authorize_url(&idp(), "https://idp.example.com/authorize", "short", "c").is_err());
+        assert!(
+            build_authorize_url(&idp(), "https://idp.example.com/authorize", "short", "c").is_err()
+        );
     }
 
     #[test]
@@ -181,7 +189,10 @@ mod bl4828_row78_tests {
             email: Some("ann@example.com".into()),
             exp: 2_000_000_000,
         };
-        assert_eq!(validate_id_token_claims(&ok, &c, 1_900_000_000).unwrap(), "ann@example.com");
+        assert_eq!(
+            validate_id_token_claims(&ok, &c, 1_900_000_000).unwrap(),
+            "ann@example.com"
+        );
         let mut wrong_iss = ok.clone();
         wrong_iss.iss = "https://evil.example.com".into();
         assert!(validate_id_token_claims(&wrong_iss, &c, 1_900_000_000).is_err());

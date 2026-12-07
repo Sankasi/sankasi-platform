@@ -19,4 +19,5 @@ hex = "0.4"
 rust_decimal = { workspace = true }
 
 [dev-dependencies]
+sankasi-db = { path = "../db" }
 tokio = { workspace = true }

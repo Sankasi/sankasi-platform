@@ -3237,12 +3237,8 @@ mod bl4826_supply_chain_tests {
     use super::*;
 
     async fn setup() -> sqlx::PgPool {
-        let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-            "postgres://sankasi:sankasi_change_me@localhost:5432/sankasi_test".into()
-        });
-        let pool = sqlx::PgPool::connect(&url)
-            .await
-            .expect("connect to test database");
+        // BL4841: per-test-process schema isolation.
+        let pool = sankasi_db::testutil::test_pool().await;
         setup_inventory_schema(&pool)
             .await
             .expect("setup inventory schema");

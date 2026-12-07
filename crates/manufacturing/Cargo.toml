@@ -15,5 +15,6 @@ sankasi-inventory = { path = "../inventory" }
 sankasi-ledger = { path = "../ledger" }
 
 [dev-dependencies]
+sankasi-db = { path = "../db" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 rust_decimal_macros = "1"

@@ -1743,9 +1743,8 @@ mod tests {
     use rust_decimal::prelude::FromPrimitive;
 
     async fn setup() -> PgPool {
-        let url = std::env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "postgres://sankasi:sankasi@localhost:5432/sankasi_test".into());
-        let pool = PgPool::connect(&url).await.expect("connect");
+        // BL4841: per-test-process schema isolation.
+        let pool = sankasi_db::testutil::test_pool().await;
         setup_tables(&pool).await.expect("setup tables");
         pool
     }

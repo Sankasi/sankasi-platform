@@ -13,4 +13,5 @@ thiserror = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+sankasi-db = { path = "../db" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
