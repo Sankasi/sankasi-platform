@@ -11,6 +11,8 @@ import { useIsPhone, BottomNav, RecordCard, QuickActionSheet, FAB } from '../mob
 import { CrmView, isCrmObject } from './crm';
 // BL4780: purchasing and inventory pages (requisitions, goods receipts, stock)
 import { ProcurementView } from './procurement';
+// BL4871: inventory and warehouse pages (items, stock, reservations, putaway, cycle counts)
+import { InventoryView } from './inventory';
 
 const PROCUREMENT_OBJECTS = new Set(['purchase_requisition', 'purchase_order', 'goods_receipt', 'stock_level', 'inventory_transfer']);
 
@@ -22,6 +24,8 @@ import { ManufacturingView } from './manufacturing';
 import { ProjectsView } from './projects';
 // BL4778: service pages — cases with SLA, knowledge, omnichannel inbox, work orders
 import { CasesPage, KnowledgePage, InboxPage, WorkOrdersPage, isServicePage } from './service';
+// BL4874: quality and logistics pages — inspections, shipments, trade screening
+import { QualityPage, LogisticsPage, TradePage, isQualityPage } from './quality';
 // BL4781: HR pages — employees, org units, leave requests, payroll runs
 import { HrEmployeesPage, HrOrgUnitsPage, HrLeavePage, HrPayrollPage, isHrPage } from './hr';
 import {
@@ -268,9 +272,16 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => void }) {
     { apiName: 'service-knowledge', label: 'Knowledge' },
     { apiName: 'service-inbox', label: 'Inbox' },
     { apiName: 'service-work-orders', label: 'Work Orders' },
+    // BL4874: quality and logistics navigation entries
+    { apiName: 'quality-inspections', label: 'Quality' },
+    { apiName: 'logistics-shipments', label: 'Logistics' },
+    { apiName: 'trade-screening', label: 'Trade Screening' },
     // BL4785: report builder
     { apiName: 'sankasi.reports', label: 'Reports' },
     { apiName: 'sankasi.finance', label: 'Finance' },
+    // BL4871: inventory and warehouse entries
+    { apiName: 'sankasi.inventory', label: 'Inventory' },
+    { apiName: 'sankasi.warehouse', label: 'Warehouse' },
     // BL4783: admin and security pages
     { apiName: 'admin-users', label: 'Users' },
     { apiName: 'admin-roles', label: 'Roles' },
@@ -432,8 +443,18 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => void }) {
                 ) : (
                   <WorkOrdersPage />
                 )
+              ) : isQualityPage(activeObject) ? (
+                activeObject === 'quality-inspections' ? (
+                  <QualityPage tenantId={currentTenantId} />
+                ) : activeObject === 'logistics-shipments' ? (
+                  <LogisticsPage tenantId={currentTenantId} />
+                ) : (
+                  <TradePage tenantId={currentTenantId} />
+                )
               ) : isProcurementObject(activeObject) ? (
                 <ProcurementView objectApiName={activeObject} tenantId={currentTenantId || null} />
+              ) : activeObject === 'sankasi.inventory' || activeObject === 'sankasi.warehouse' ? (
+                <InventoryView objectApiName={activeObject} tenantId={currentTenantId || null} />
               ) : activeObject === 'sankasi.manufacturing' ? (
                 <ManufacturingView tenantId={currentTenantId} />
               ) : activeObject === 'sankasi.projects' ? (

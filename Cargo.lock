@@ -32,9 +32,9 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "android_system_properties"
-version = "0.1.7"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "204ddd8b860c1ff4b89d3cef1d23180caa4d0c34d34c9c2b009bc441ffb94d0f"
+checksum = "ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc"
 dependencies = [
  "libc",
 ]
@@ -2866,6 +2866,7 @@ dependencies = [
  "sankasi-knowledge",
  "sankasi-ledger",
  "sankasi-manufacturing",
+ "sankasi-marketing",
  "sankasi-mdg",
  "sankasi-omnichannel",
  "sankasi-packs",
@@ -2874,10 +2875,14 @@ dependencies = [
  "sankasi-performance-learning",
  "sankasi-projects",
  "sankasi-purchasing",
+ "sankasi-quality",
  "sankasi-recruiting",
  "sankasi-reports",
  "sankasi-script",
+ "sankasi-trade-compliance",
+ "sankasi-transport",
  "sankasi-treasury",
+ "sankasi-warehouse-ewm",
  "serde",
  "serde_json",
  "sqlx",

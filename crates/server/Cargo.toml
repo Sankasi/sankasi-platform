@@ -27,6 +27,8 @@ sankasi-commerce-b2b = { path = "../commerce-b2b" }
 sankasi-reports = { path = "../reports" }
 sankasi-purchasing = { path = "../purchasing" }
 sankasi-inventory = { path = "../inventory" }
+sankasi-marketing = { path = "../marketing" }
+sankasi-warehouse-ewm = { path = "../warehouse-ewm" }
 sankasi-manufacturing = { path = "../manufacturing" }
 sankasi-hr = { path = "../hr" }
 sankasi-recruiting = { path = "../recruiting" }
@@ -47,6 +49,9 @@ sankasi-industries = { path = "../industries" }
 sankasi-packs = { path = "../packs" }
 sankasi-auth = { path = "../auth" }
 async-trait = "0.1"
+sankasi-quality = { path = "../quality" }
+sankasi-transport = { path = "../transport" }
+sankasi-trade-compliance = { path = "../trade-compliance" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }

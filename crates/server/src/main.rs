@@ -68,6 +68,11 @@ pub mod cpq_api;
 pub mod cpq_revenue_api;
 /// BL4859: HTTP API for the finance crates expenses, payroll-in, payroll-us.
 pub mod finance2_api;
+/// BL4854: HTTP API for the sales crates marketing (loyalty) and commerce-b2b.
+pub mod marketing_api;
+pub mod commerce_api;
+/// BL4871: HTTP API for inventory and warehouse-ewm (items, stock, reservations, putaway, cycle counts).
+pub mod inventory_api;
 /// BL4857: HTTP API for the analytics crates (analytics-store, dashboards, mdg).
 pub mod analytics_api;
 
@@ -86,6 +91,11 @@ pub mod dashboards_api;
 
 /// BL4861: HTTP API for the operations crates (grc-sod, industries, packs).
 pub mod ops_api;
+
+/// BL4874: HTTP API for quality and logistics (inspections, freight, trade
+/// screening) over the shipped sankasi-quality / sankasi-transport /
+/// sankasi-trade-compliance crates.
+pub mod quality_logistics_api;
 
 #[tokio::main]
 async fn main() {
@@ -285,6 +295,13 @@ async fn main() {
         .merge(people_api::router(people_api::PeopleState::new(pool.clone())))
         // BL4859: expenses / payroll-in / payroll-us HTTP surface.
         .merge(finance2_api::router(finance2_api::Fin2State::new(pool.clone())))
+        // BL4854: sales crates surface (marketing loyalty, commerce-b2b).
+        .merge(marketing_api::router(marketing_api::MarketingState::new(
+            pool.clone(),
+        )))
+        .merge(commerce_api::router(commerce_api::CommerceState::new(
+            pool.clone(),
+        )))
         // BL4857: analytics-store / dashboards / mdg HTTP surface.
         .merge(analytics_api::router(analytics_api::AnalyticsState::new(
             pool.clone(),
@@ -292,7 +309,13 @@ async fn main() {
         // BL4861: operations crates surface (grc-sod, industries, packs).
         .merge(ops_api::router(ops_api::OpsState::new(pool.clone())))
         // BL4860: formula / script / jobs HTTP surface.
-        .merge(core_api::router(core_api::CoreState::new(pool.clone())));
+        .merge(core_api::router(core_api::CoreState::new(pool.clone())))
+        // BL4874: quality and logistics surface (inspections, freight, trade screening).
+        .merge(quality_logistics_api::router(quality_logistics_api::QlState::new(
+            pool.clone(),
+        )))
+        // BL4871: inventory and warehouse-ewm HTTP surface.
+        .merge(inventory_api::router(inventory_api::InventoryState::new(pool.clone())));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     eprintln!("sankasi-server listening on {addr}");

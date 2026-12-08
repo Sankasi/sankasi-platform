@@ -65,6 +65,46 @@ export interface ListResult {
   page_size: number;
 }
 
+// BL4871: inventory and warehouse (EWM) types over the axum endpoints.
+export interface InventoryItem {
+  id: string;
+  sku: string;
+  name: string;
+  base_uom: string;
+  item_type: string;
+  valuation_method: string;
+  default_warehouse_id: string | null;
+  lot_tracked: boolean;
+  serial_tracked: boolean;
+}
+
+export interface InventoryMovement {
+  id: string;
+  movement_type: string;
+  item_id: string;
+  quantity: string;
+  uom: string;
+  reference_doc: string | null;
+}
+
+export interface PutawayStrategy {
+  id: string;
+  warehouse_id: string;
+  name: string;
+  strategy_type: string;
+  priority: number;
+  is_active: boolean;
+}
+
+export interface CycleCountPlan {
+  id: string;
+  warehouse_id: string;
+  name: string;
+  frequency: string;
+  bins_per_run: number;
+  is_active: boolean;
+}
+
 class ApiClient {
   private token: string | null = null;
 
@@ -203,6 +243,145 @@ class ApiClient {
   } | null> {
     const qs = `tenant_id=${encodeURIComponent(tenantId)}&item_id=${encodeURIComponent(itemId)}&warehouse_id=${encodeURIComponent(warehouseId)}`;
     return this.request(`/inventory/stock-levels?${qs}`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // BL4871: inventory and warehouse (EWM) endpoints (crates/server axum routes)
+  // ---------------------------------------------------------------------------
+
+  async listInventoryItems(tenantId: string): Promise<{ items: InventoryItem[]; total: number }> {
+    return this.request(`/inventory2/items?tenant_id=${encodeURIComponent(tenantId)}`);
+  }
+
+  async createInventoryItem(tenantId: string, input: {
+    sku: string;
+    name: string;
+    base_uom: string;
+    item_type: string;
+    valuation_method: string;
+    default_warehouse_id?: string | null;
+    lot_tracked: boolean;
+    serial_tracked: boolean;
+  }): Promise<{ id: string }> {
+    return this.request('/inventory2/items', {
+      method: 'POST',
+      body: JSON.stringify({ tenant_id: tenantId, ...input }),
+    });
+  }
+
+  async getInventoryStockLevel(tenantId: string, itemId: string, warehouseId: string): Promise<{
+    quantity: string;
+    reserved_qty: string;
+    available_qty: string;
+  }> {
+    const qs = `tenant_id=${encodeURIComponent(tenantId)}&item_id=${encodeURIComponent(itemId)}&warehouse_id=${encodeURIComponent(warehouseId)}`;
+    return this.request(`/inventory2/stock-levels?${qs}`);
+  }
+
+  async postInventory2Receipt(tenantId: string, input: {
+    item_id: string;
+    warehouse_id: string;
+    uom: string;
+    quantity: string | number;
+    unit_cost: string;
+    reference_doc?: string | null;
+  }): Promise<{ movement_id: string }> {
+    return this.request('/inventory2/receipts', {
+      method: 'POST',
+      body: JSON.stringify({ tenant_id: tenantId, ...input }),
+    });
+  }
+
+  async postInventory2Transfer(tenantId: string, input: {
+    item_id: string;
+    from_warehouse_id: string;
+    to_warehouse_id: string;
+    uom: string;
+    quantity: string | number;
+    reference_doc?: string | null;
+  }): Promise<{ movement_id: string }> {
+    return this.request('/inventory2/transfers', {
+      method: 'POST',
+      body: JSON.stringify({ tenant_id: tenantId, ...input }),
+    });
+  }
+
+  async listInventoryMovements(tenantId: string): Promise<{ items: InventoryMovement[]; total: number }> {
+    return this.request(`/inventory2/movements?tenant_id=${encodeURIComponent(tenantId)}`);
+  }
+
+  async createReservation(tenantId: string, input: {
+    item_id: string;
+    warehouse_id: string;
+    uom: string;
+    quantity: string | number;
+    reference_doc?: string | null;
+  }): Promise<{ id: string; status: string }> {
+    return this.request('/inventory2/reservations', {
+      method: 'POST',
+      body: JSON.stringify({ tenant_id: tenantId, ...input }),
+    });
+  }
+
+  async fulfillReservation(tenantId: string, reservationId: string): Promise<{ id: string; status: string }> {
+    return this.request(`/inventory2/reservations/${encodeURIComponent(reservationId)}/fulfill?tenant_id=${encodeURIComponent(tenantId)}`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  async cancelReservation(tenantId: string, reservationId: string): Promise<{ id: string; status: string }> {
+    return this.request(`/inventory2/reservations/${encodeURIComponent(reservationId)}/cancel?tenant_id=${encodeURIComponent(tenantId)}`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  async listPutawayStrategies(tenantId: string, warehouseId: string): Promise<{ items: PutawayStrategy[]; total: number }> {
+    return this.request(`/ewm/putaway-strategies?tenant_id=${encodeURIComponent(tenantId)}&warehouse_id=${encodeURIComponent(warehouseId)}`);
+  }
+
+  async createPutawayStrategy(tenantId: string, input: {
+    warehouse_id: string;
+    name: string;
+    strategy_type: string;
+    priority: number;
+    config: Record<string, unknown>;
+  }): Promise<{ id: string; name: string; strategy_type: string; priority: number }> {
+    return this.request('/ewm/putaway-strategies', {
+      method: 'POST',
+      body: JSON.stringify({ tenant_id: tenantId, ...input }),
+    });
+  }
+
+  async listCycleCountPlans(tenantId: string): Promise<{ items: CycleCountPlan[]; total: number }> {
+    return this.request(`/ewm/cycle-count-plans?tenant_id=${encodeURIComponent(tenantId)}`);
+  }
+
+  async createCycleCountPlan(tenantId: string, input: {
+    warehouse_id: string;
+    name: string;
+    frequency: string;
+    selection_criteria: Record<string, unknown>;
+    bins_per_run: number;
+  }): Promise<{ id: string; name: string; frequency: string; bins_per_run: number }> {
+    return this.request('/ewm/cycle-count-plans', {
+      method: 'POST',
+      body: JSON.stringify({ tenant_id: tenantId, ...input }),
+    });
+  }
+
+  async completeCycleCountTask(tenantId: string, taskId: string, countedQuantity: string, countedBy: string): Promise<{
+    id: string;
+    status: string;
+    system_quantity: string;
+    counted_quantity: string | null;
+    variance: string | null;
+  }> {
+    return this.request(`/ewm/cycle-count-tasks/${encodeURIComponent(taskId)}/complete`, {
+      method: 'POST',
+      body: JSON.stringify({ tenant_id: tenantId, counted_quantity: countedQuantity, counted_by: countedBy }),
+    });
   }
 
   // ---------------------------------------------------------------------------
