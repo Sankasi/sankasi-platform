@@ -76,7 +76,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 26 | Web-to-case (embedded forms) | CRM | M3 | done | `crm` (test `bl4669_web_to_case_builds_record_and_rejects_spam`, [spec](specs/crm.md)) |
 | 27 | Chat (live agent, pre-chat forms) | CRM | M5 | done | `omnichannel` ([spec](specs/omnichannel.md), tests `bl4683_chat_routes_to_least_loaded_online_agent`, `bl4683_chat_prechat_form_validates`) |
 | 28 | Voice (CTI integration, call logging) | CRM | M6 | done | `flow` (`CallLog`, `validate_call_log`, `log_call_and_route`, tests `bl4684_call_log_routes_to_auto_response`, `bl4684_call_log_rejects_invalid`) |
-| 29 | Social customer service (social listening) | CRM | M6 | partial | `omnichannel` ([spec](specs/omnichannel.md)) |
+| 29 | Social customer service (social listening) | CRM | M6 | done | `omnichannel` ([spec](specs/omnichannel.md), tests `bl4670_social_triage_scores_sentiment_and_severity`, `bl4670_social_ingest_orders_high_severity_first`) |
 | 30 | Field service (work orders, scheduling) | CRM | M5 | done | `field_service` (tests `bl4588_create_work_order`, `bl4588_job_start_complete_lifecycle`, [spec](specs/field-service.md)) |
 | 31 | Self-service portal (customer community) | Exp | M4 | done | `portal` ([spec](specs/portal.md), test `bl4828_row31_customer_self_service_e2e`: register, authenticate, submit case, comment, own-cases scoping) |
 | 32 | Entitlements (SLA tracking, milestones) | CRM | M4 | done | `crm` (test `bl4669_entitlement_active_window_and_milestones`, [spec](specs/crm.md)) |
@@ -87,7 +87,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 37 | Service analytics (CSAT, resolution time) | Anlyt | M5 | done | `analytics_store` ([spec](specs/analytics-store.md), tests `bl4670_service_analytics_averages`, `bl4670_empty_cases_give_none_averages`) |
 | 38 | Einstein case classification (auto-categorise) | Anlyt | M7 | done | `analytics_store` ([spec](specs/analytics-store.md), test `bl4670_case_classification_by_keywords`) |
 | 39 | Einstein reply recommendations | Anlyt | M7 | done | `analytics_store` ([spec](specs/analytics-store.md), test `bl4670_reply_recommendations_ranked_by_sentiment`) |
-| 40 | Visual remote assistant (screen share) | CRM | M8 | partial | `omnichannel` ([spec](specs/omnichannel.md)) |
+| 40 | Visual remote assistant (screen share) | CRM | M8 | done | `omnichannel` ([spec](specs/omnichannel.md), tests `bl4670_remote_session_lifecycle_and_expiry`) |
 
 ## Salesforce — Marketing Cloud
 

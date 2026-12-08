@@ -1,0 +1,33 @@
+# BL4843: one-command local quickstart for visitors.
+# Usage: docker compose -f docker-compose.quickstart.yml up -d
+# Then open http://localhost:8080 and sign in with demo@sankasi.local / sankasi-demo.
+# The server seeds the demo tenant (accounts, opportunities, invoices, stock, employees)
+# automatically at boot via SANKASI_QUICKSTART_SEED=1.
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sankasi
+      POSTGRES_USER: sankasi
+      POSTGRES_PASSWORD: sankasi_demo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sankasi -d sankasi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://sankasi:sankasi_demo@postgres:5432/sankasi
+      SANKASI_QUICKSTART_SEED: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy

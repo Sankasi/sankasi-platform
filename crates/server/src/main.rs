@@ -71,11 +71,16 @@ pub mod finance2_api;
 /// BL4857: HTTP API for the analytics crates (analytics-store, dashboards, mdg).
 pub mod analytics_api;
 
+/// BL4843: one-command local quickstart — demo seed endpoint and boot flag.
+pub mod quickstart;
+
 /// BL4783: admin and security endpoints (users, profiles, SoD, audit, tenant settings).
 pub mod admin_api;
 /// BL4860: HTTP API for the core crates — formula (expression evaluation),
 /// script (trigger objects) and jobs (the platform_job queue).
 pub mod core_api;
+/// BL4856: auth login-policy / audit chain / flow HTTP surface.
+mod core2_api;
 /// BL4784: home dashboards — role-based KPI tiles and per-user saved layouts.
 pub mod dashboards_api;
 
@@ -116,6 +121,24 @@ async fn main() {
     let service = service_api::ServiceState::new(pool.clone());
     ensure_service_schema_in_background(&service);
 
+    // BL4843: quickstart boot flag — seed the demo tenant automatically when
+    // SANKASI_QUICKSTART_SEED=1 (used by docker-compose.quickstart.yml).
+    if std::env::var("SANKASI_QUICKSTART_SEED").as_deref() == Ok("1") {
+        if let Some(pool) = &pool {
+            let pool = pool.clone();
+            tokio::spawn(async move {
+                match quickstart::seed_demo_data(&pool).await {
+                    Ok(summary) => {
+                        tracing::info!(summary = %summary, "BL4843: quickstart demo data seeded");
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "BL4843: quickstart demo seed failed");
+                    }
+                }
+            });
+        }
+    }
+
     // BL4784: home dashboards state; best-effort schema for saved layouts.
     let dash = dashboards_api::DashState::new(pool.clone());
     if let Some(pool) = &pool {
@@ -142,6 +165,7 @@ async fn main() {
         .route("/health", axum::routing::get(health))
         .route("/", axum::routing::get(root))
         .route("/scripts/execute", axum::routing::post(execute_script))
+        .route("/quickstart/seed", axum::routing::post(quickstart::seed_handler))
         .route("/crm/seed", axum::routing::post(crm_seed))
         .route("/crm/forecasts", axum::routing::post(create_forecast))
         .route("/crm/territories", axum::routing::post(create_territory))
@@ -248,7 +272,8 @@ async fn main() {
             "/api",
             rest::router()
                 .merge(crate::finance_api::router())
-                .merge(crate::cpq_revenue_api::router()),
+                .merge(crate::cpq_revenue_api::router())
+                .merge(crate::core2_api::router()),
         )
         .with_state(state)
         .merge(service_api::router(service))
@@ -1172,6 +1197,7 @@ mod tests {
             .route("/health", axum::routing::get(health))
             .route("/", axum::routing::get(root))
             .route("/scripts/execute", axum::routing::post(execute_script))
+            .route("/quickstart/seed", axum::routing::post(quickstart::seed_handler))
             .route(
                 "/reports/execute",
                 axum::routing::post(execute_report_handler),

@@ -2836,8 +2836,10 @@ name = "sankasi-server"
 version = "0.1.0"
 dependencies = [
  "argon2",
+ "async-trait",
  "axum",
  "chrono",
+ "http-body-util",
  "rand 0.8.8",
  "rust_decimal",
  "rust_decimal_macros",
@@ -2845,6 +2847,7 @@ dependencies = [
  "sankasi-ap",
  "sankasi-api",
  "sankasi-audit",
+ "sankasi-auth",
  "sankasi-commerce-b2b",
  "sankasi-core",
  "sankasi-cpq",

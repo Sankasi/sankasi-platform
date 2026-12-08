@@ -135,12 +135,12 @@ pub async fn dequeue(pool: &sqlx::PgPool) -> Result<Option<Job>> {
 /// schedule the next occurrence instead of marking it done.
 pub async fn complete(pool: &sqlx::PgPool, job_id: Uuid) -> Result<()> {
     // Check if this is a cron job that should be rescheduled.
-    let row: Option<(Option<String>,)> =
+    let cron_expr: Option<(Option<String>,)> =
         sqlx::query_as("SELECT cron_expr FROM platform_job WHERE id = $1")
             .bind(job_id)
             .fetch_optional(pool)
             .await?;
-    let cron_expr = row.and_then(|(expr,)| expr);
+    let cron_expr = cron_expr.and_then(|r| r.0);
 
     if let Some(expr) = cron_expr {
         if let Some(next_run) = next_cron_time(&expr) {
