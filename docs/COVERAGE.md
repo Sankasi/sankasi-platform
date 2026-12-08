@@ -51,7 +51,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 6 | Campaign management (members, ROI) | CRM | M3 | done | `marketing` ([spec](specs/marketing.md)) `marketing bl4762_campaign_members_and_roi` |
 | 7 | Forecasting (collaborative, quota-based) | CRM | M4 | done | `crm` (test `bl4639_forecast_attainment_pct`, [spec](specs/crm.md)) |
 | 8 | Territory management (assignment rules) | CRM | M4 | done | `crm` (test `bl4639_territory_matches_record`, [spec](specs/crm.md)) |
-| 9 | Quote generation (line items, discounts) | CRM | M3 | done | `cpq` (bl4587_quote_totals_arithmetic, bl4587_apply_discount_percent, bl4587_apply_discount_amount: line items, discounts, totals through compute_quote_totals/build_quote_line) |
+| 9 | Quote generation (line items, discounts) | CRM | M3 | done | `cpq` (test `cpq_revenue_api::tests::bl4846_row9_quote_generation_e2e`: quote lines with discounts totalled and persisted through POST/GET /api/revenue/quotes over Postgres; unit tests bl4587_quote_totals_arithmetic, bl4587_apply_discount_percent, bl4587_apply_discount_amount) |
 | 10 | Order management (fulfilment tracking) | CRM | M3 | done | `commerce-b2b` (tests `bl4639_fulfilment_order_transitions`, `bl4636_advance_fulfilment_success`, [spec](specs/commerce-b2b.md)) |
 | 11 | Contract management (terms, renewals) | CRM | M4 | done | `cpq` (tests `bl4665_contract_term_end_handles_short_months`, `bl4665_contract_state_machine_and_renew`, [spec](specs/cpq-revenue.md)) |
 | 12 | Partner relationship management | CRM | M5 | done | `crm` (test `bl4669_partner_deal_registration_protection`, [spec](specs/crm.md)) |
@@ -163,12 +163,12 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 91 | Product configuration (rules, bundles) | ERP | M5 | done | `cpq` (bl4587_validate_config_required_option_missing, bl4587_validate_config_excluded_pair, bl4587_validate_config_quantity_range: rules, bundles) |
-| 92 | Price rules (tiered, volume, contractual) | ERP | M5 | done | `cpq` (bl4587_resolve_price_flat, bl4587_resolve_price_tiered, bl4587_resolve_price_expired_excluded: tiered, volume, contractual rules) |
+| 91 | Product configuration (rules, bundles) | ERP | M5 | done | `cpq` (test `cpq_revenue_api::tests::bl4846_row91_product_configuration_e2e`: bundle rules via POST /api/revenue/configuration/validate through validate_configuration; unit tests bl4587_validate_config_required_option_missing, bl4587_validate_config_excluded_pair, bl4587_validate_config_quantity_range) |
+| 92 | Price rules (tiered, volume, contractual) | ERP | M5 | done | `cpq` (test `cpq_revenue_api::tests::bl4846_row92_price_rules_e2e`: tiered + contractual rules persisted and resolved through POST /api/revenue/price-rules and /api/revenue/price/resolve; unit tests bl4587_resolve_price_flat, bl4587_resolve_price_tiered, bl4587_resolve_price_expired_excluded) |
 | 93 | Quote templates (branded PDFs) | ERP | M5 | done | `cpq` (tests `bl4665_quote_template_renders_ordered_blocks`, `bl4665_quote_template_rejects_bad_brand_and_unknown_section`, [spec](specs/cpq-revenue.md)) |
 | 94 | Approval workflows (discount thresholds) | Core | M5 | done | `cpq` (tests `bl4665_small_discount_needs_no_approval`, `bl4665_threshold_discount_needs_its_level`, `bl4665_stacked_discounts_need_every_level`, [spec](specs/cpq-revenue.md)) |
 | 95 | Contract lifecycle management | ERP | M6 | done | `sankasi-server` (bl4850_row95_contract_lifecycle_e2e: HTTP API + Postgres — lifecycle persisted, stage machine advanced through the shipped ContractLifecycle with the signature gate, stage durable in the DB; unit tests bl4685_row95_lifecycle_stage_machine in `cpq`) |
-| 96 | Subscription management (amendments, renewals) | ERP | M6 | done | `cpq` (bl4645_apply_change_quantity_amendment, bl4645_apply_price_adjustment_amendment, bl4645_apply_term_change_amendment, bl4587_subscription_auto_renew_creates_new_record) |
+| 96 | Subscription management (amendments, renewals) | ERP | M6 | done | `cpq` (test `cpq_revenue_api::tests::bl4846_row96_subscription_amendment_renewal_e2e`: price adjustment, term change and auto-renew through POST /api/revenue/subscriptions over Postgres; unit tests bl4645_apply_change_quantity_amendment, bl4645_apply_price_adjustment_amendment, bl4645_apply_term_change_amendment) |
 | 97 | Usage-based billing (metering, rating) | ERP | M7 | done | `ledger` ([spec](specs/accounting-core.md), test `bl4689_tiered_rating_by_slabs`) |
 | 98 | Revenue recognition (ASC 606 / IFRS 15) | ERP | M7 | done | `treasury` ([spec](specs/accounting-core.md), test `bl4652_compute_period_recognition_over_time`) |
 | 99 | Invoice generation (consolidated, split) | ERP | M5 | done | `ledger` `build_consolidated_invoice_lines`/`split_invoice_total`/`bl4682_split_invoice_total_even_split_with_remainder_last` |

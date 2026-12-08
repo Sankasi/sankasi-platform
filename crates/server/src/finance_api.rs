@@ -321,6 +321,44 @@ pub async fn pnl_report(State(state): State<AppState>, headers: HeaderMap) -> Re
 }
 
 // ---------------------------------------------------------------------------
+// BL4853: treasury endpoint - the treasury crate's engine
+// wired into real shipped HTTP paths (they had no routes before this).
+// ---------------------------------------------------------------------------
+
+/// POST /api/finance/treasury/reconcile - reconcile bank statement lines
+/// against ledger entries with the treasury crate's matcher.
+#[derive(Debug, Deserialize)]
+pub struct TreasuryReconcileRequest {
+    pub statement_lines: Vec<sankasi_treasury::StatementLine>,
+    pub ledger_entries: Vec<sankasi_treasury::LedgerEntry>,
+    pub rules: Vec<sankasi_treasury::ReconciliationRule>,
+}
+
+pub async fn treasury_reconcile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<TreasuryReconcileRequest>,
+) -> Response {
+    if let Err(r) = current_session(&state, &headers) {
+        return r;
+    }
+    if let Err(r) = require_pool(&state) {
+        return r;
+    }
+    let result = sankasi_treasury::reconcile_statement(
+        &req.statement_lines,
+        &req.ledger_entries,
+        &req.rules,
+    );
+    Json(serde_json::json!({
+        "matched": result.matched,
+        "unreconciled_statement": result.unreconciled_statement,
+        "unreconciled_ledger": result.unreconciled_ledger,
+    }))
+    .into_response()
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 
@@ -334,6 +372,7 @@ pub fn router() -> Router<AppState> {
         .route("/finance/ap-bills/validate", post(validate_ap_bill))
         .route("/finance/trial-balance", get(trial_balance))
         .route("/finance/pnl", get(pnl_report))
+        .route("/finance/treasury/reconcile", post(treasury_reconcile))
 }
 
 // ---------------------------------------------------------------------------
@@ -632,4 +671,84 @@ mod tests {
         .unwrap();
         assert_eq!(body["valid"], false);
     }
+
+
+    // ------------------------------------------------------------------
+    // BL4853: HTTP end-to-end test for the treasury crate's bank
+    // reconciliation engine over the real api router + Postgres.
+    // ------------------------------------------------------------------
+
+
+
+    async fn post_json(
+        app: axum::Router,
+        token: String,
+        uri: String,
+        body: serde_json::Value,
+    ) -> (axum::http::StatusCode, serde_json::Value) {
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let resp = app.oneshot(req).await.unwrap();
+        let status = resp.status();
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        if !status.is_success() {
+        }
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+        (status, body)
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn bl4853_treasury_reconcile_endpoint_matches_statement_lines(pool: sqlx::PgPool) {
+        let (tenant_id, _, _) = seed_ledger(&pool).await;
+        let state = test_state(pool.clone());
+        let token = login(&pool, tenant_id, state.clone()).await;
+        let app = full_app(state);
+
+        let (status, body) = post_json(
+            app,
+            token,
+            "/api/finance/treasury/reconcile".into(),
+            serde_json::json!({
+                "statement_lines": [
+                    {
+                        "date": "2026-01-10",
+                        "amount": "100.00",
+                        "currency": "USD",
+                        "reference": "INV-1",
+                        "description": "customer payment",
+                        "counterparty": "Acme"
+                    },
+                    {
+                        "date": "2026-01-11",
+                        "amount": "-20.00",
+                        "currency": "USD",
+                        "reference": "BANK-FEE",
+                        "description": "fee",
+                        "counterparty": "Bank"
+                    }
+                ],
+                "ledger_entries": [
+                    {
+                        "id": Uuid::new_v4(),
+                        "amount": "100.00",
+                        "reference": "INV-1",
+                        "entry_date": "2026-01-10"
+                    }
+                ],
+                "rules": [
+                    { "field_to_match": "reference", "tolerance_days": 0, "tolerance_amount": "0" }
+                ],
+            }),
+        ).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["matched"].as_array().unwrap().len(), 1);
+        assert_eq!(body["unreconciled_statement"].as_array().unwrap().len(), 1);
+        assert_eq!(body["unreconciled_ledger"].as_array().unwrap().len(), 0);
+    }
+
 }

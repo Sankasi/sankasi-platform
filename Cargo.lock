@@ -2866,6 +2866,7 @@ dependencies = [
  "sankasi-purchasing",
  "sankasi-reports",
  "sankasi-script",
+ "sankasi-treasury",
  "serde",
  "serde_json",
  "sqlx",

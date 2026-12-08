@@ -60,6 +60,12 @@ struct ExecuteScriptResponse {
 pub mod service_api;
 pub mod cpq_api;
 
+/// BL4846: CPQ and revenue endpoints — quotes (row 9), configuration
+/// validation (row 91), price rules (row 92), subscription amendments and
+/// renewals (row 96), over the cpq_revenue schema and the shipped sankasi-cpq
+/// logic, alongside the BL4850 CPQ endpoints.
+pub mod cpq_revenue_api;
+
 /// BL4783: admin and security endpoints (users, profiles, SoD, audit, tenant settings).
 pub mod admin_api;
 /// BL4857: HTTP API for the analytics crates (analytics-store, dashboards, mdg).
@@ -229,7 +235,12 @@ async fn main() {
             "/projects/earned-value",
             axum::routing::post(compute_earned_value_handler),
         )
-        .nest("/api", rest::router().merge(crate::finance_api::router()))
+        .nest(
+            "/api",
+            rest::router()
+                .merge(crate::finance_api::router())
+                .merge(crate::cpq_revenue_api::router()),
+        )
         .with_state(state)
         .merge(service_api::router(service))
         .merge(cpq_api::router(cpq_api::CpqState::new(pool.clone())))
