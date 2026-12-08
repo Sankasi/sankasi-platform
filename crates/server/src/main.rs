@@ -58,6 +58,7 @@ struct ExecuteScriptResponse {
 }
 
 pub mod service_api;
+pub mod cpq_api;
 
 /// BL4783: admin and security endpoints (users, profiles, SoD, audit, tenant settings).
 pub mod admin_api;
@@ -229,6 +230,7 @@ async fn main() {
         .nest("/api", rest::router().merge(crate::finance_api::router()))
         .with_state(state)
         .merge(service_api::router(service))
+        .merge(cpq_api::router(cpq_api::CpqState::new(pool.clone())))
         .merge(dashboards_api::router(dash))
         .merge(admin_api::router(admin_api::AdminState::new(pool.clone())))
         .merge(hr_api::router(hr_api::HrState::new(pool.clone())));

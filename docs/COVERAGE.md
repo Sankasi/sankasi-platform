@@ -113,11 +113,11 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 56 | Product catalogue (categories, variants) | ERP | M4 | done | `cpq` (bl4666_variant_accepts_a_valid_record, bl4828_row56_category_tree_ancestors_and_cycles: categories, variants) |
+| 56 | Product catalogue (categories, variants) | ERP | M4 | done | `sankasi-server` (bl4850_row56_variant_and_category_e2e: HTTP API + Postgres — variant validated by the shipped engine, category-tree placement enforced, durable rows; unit tests bl4666_variant_accepts_a_valid_record, bl4828_row56_category_tree_ancestors_and_cycles in `cpq`) |
 | 57 | Shopping cart (persistent, merge) | ERP | M4 | done | `commerce_b2b` (tests `bl4595_cart_add_line`, `bl4595_cart_totals`, `bl4595_cart_update_quantity`, [spec](specs/commerce-b2b.md)) |
 | 58 | Checkout flow (payment, shipping) | ERP | M4 | done | `commerce_b2b` (tests `bl4595_checkout_creates_sales_order`, `bl4595_checkout_clears_cart`, `bl4639_payment_lifecycle`, [spec](specs/commerce-b2b.md)) |
 | 59 | Pricing engine (price books, rules) | ERP | M4 | done | `commerce_b2b` (tests `bl4595_price_book_entry_tiers`, `bl4595_customer_price_override`, `bl4595_multiple_price_books_lowest_wins`, [spec](specs/commerce-b2b.md)) |
-| 60 | Promotions engine (discounts, bundles) | ERP | M5 | done | `cpq` (bl4666_promotion_discounts_percent_of_subtotal, bl4666_promotion_respects_minimum_subtotal, bl4666_promotion_is_capped_by_max_discount, bl4666_inactive_promotion_fails) |
+| 60 | Promotions engine (discounts, bundles) | ERP | M5 | done | `sankasi-server` (bl4850_row60_promotion_engine_e2e: HTTP API + Postgres — promotion persisted, looked up by code and applied through the shipped engine with minimum/cap behaviour; unit tests bl4666_promotion_discounts_percent_of_subtotal in `cpq`) |
 | 61 | Inventory management (stock levels, reservations) | ERP | M3 | done | `inventory` ([spec](specs/inventory.md)) — test `inventory::bl4826_supply_chain_tests::bl4826_row61_stock_level_reservation_lifecycle` (receipt, reserve, fulfil/cancel through the shipped DB API) |
 | 62 | Order management (fulfilment, returns) | CRM | M4 | done | `crm` (test `bl4669_order_fulfilment_and_refunds`, [spec](specs/crm.md)) |
 | 63 | Payment gateway integration | CRM | M4 | done | `crm` (test `bl4669_payment_capture_and_refund`, [spec](specs/crm.md)) |
@@ -125,7 +125,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 65 | Shipping rate calculation | ERP | M5 | done | `commerce_b2b` (tests `bl4666_shipping_quote_first_matching_bracket`, `bl4666_shipping_quote_uncovered_weight_errors`, [spec](specs/commerce-b2b.md)) |
 | 66 | Storefront templates (headless, themed) | Exp | M5 | done | `commerce_b2b` (test `bl4666_storefront_template_validation`, [spec](specs/commerce-b2b.md)) |
 | 67 | B2B commerce (accounts, contracts, reorders) | ERP | M5 | done | `commerce_b2b` (tests `bl4666_reorder_next_date_is_interval_away`, `bl4666_reorder_agreement_validation`, [spec](specs/commerce-b2b.md)) |
-| 68 | Subscription commerce (recurring billing) | ERP | M6 | done | `cpq` (bl4587_subscription_renewal_date, bl4587_subscription_auto_renew_creates_new_record, bl4587_subscription_no_auto_renew_expires: recurring billing renewals) |
+| 68 | Subscription commerce (recurring billing) | ERP | M6 | done | `sankasi-server` (bl4850_row68_subscription_renewal_e2e: HTTP API + Postgres — subscription persisted with computed renewal date, renew endpoint runs the shipped process_renewal and stores the renewal, no-auto-renew expires in the DB; unit tests bl4587_subscription_auto_renew_creates_new_record in `cpq`) |
 | 69 | Marketplace (third-party sellers) | ERP | M8 | done | `commerce_b2b` (tests `bl4666_listing_accepted_for_approved_seller`, `bl4666_sale_split_matches_payout_percent`, `bl4666_reserve_decrements_and_refuses_overdraw`, [spec](specs/commerce-b2b.md)) |
 | 70 | Commerce analytics (conversion, AOV) | Anlyt | M5 | done | `commerce_b2b` `conversion_rate`/`average_order_value`/`bl4682_conversion_rate_simple` |
 
@@ -167,7 +167,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 92 | Price rules (tiered, volume, contractual) | ERP | M5 | done | `cpq` (bl4587_resolve_price_flat, bl4587_resolve_price_tiered, bl4587_resolve_price_expired_excluded: tiered, volume, contractual rules) |
 | 93 | Quote templates (branded PDFs) | ERP | M5 | done | `cpq` (tests `bl4665_quote_template_renders_ordered_blocks`, `bl4665_quote_template_rejects_bad_brand_and_unknown_section`, [spec](specs/cpq-revenue.md)) |
 | 94 | Approval workflows (discount thresholds) | Core | M5 | done | `cpq` (tests `bl4665_small_discount_needs_no_approval`, `bl4665_threshold_discount_needs_its_level`, `bl4665_stacked_discounts_need_every_level`, [spec](specs/cpq-revenue.md)) |
-| 95 | Contract lifecycle management | ERP | M6 | done | `cpq` (bl4685_row95_lifecycle_stage_machine: ContractLifecycle stages, clauses, obligations; renew()) |
+| 95 | Contract lifecycle management | ERP | M6 | done | `sankasi-server` (bl4850_row95_contract_lifecycle_e2e: HTTP API + Postgres — lifecycle persisted, stage machine advanced through the shipped ContractLifecycle with the signature gate, stage durable in the DB; unit tests bl4685_row95_lifecycle_stage_machine in `cpq`) |
 | 96 | Subscription management (amendments, renewals) | ERP | M6 | done | `cpq` (bl4645_apply_change_quantity_amendment, bl4645_apply_price_adjustment_amendment, bl4645_apply_term_change_amendment, bl4587_subscription_auto_renew_creates_new_record) |
 | 97 | Usage-based billing (metering, rating) | ERP | M7 | done | `ledger` ([spec](specs/accounting-core.md), test `bl4689_tiered_rating_by_slabs`) |
 | 98 | Revenue recognition (ASC 606 / IFRS 15) | ERP | M7 | done | `treasury` ([spec](specs/accounting-core.md), test `bl4652_compute_period_recognition_over_time`) |

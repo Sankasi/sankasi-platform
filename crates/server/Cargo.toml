@@ -19,6 +19,8 @@ sankasi-ap = { path = "../ap" }
 sankasi-omnichannel = { path = "../omnichannel" }
 sankasi-field-service = { path = "../field-service" }
 sankasi-core = { path = "../core" }
+sankasi-cpq = { path = "../cpq" }
+sankasi-db = { path = "../db" }
 sankasi-commerce-b2b = { path = "../commerce-b2b" }
 sankasi-reports = { path = "../reports" }
 sankasi-purchasing = { path = "../purchasing" }
