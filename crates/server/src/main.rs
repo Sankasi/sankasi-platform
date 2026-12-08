@@ -73,6 +73,9 @@ pub mod analytics_api;
 /// BL4784: home dashboards — role-based KPI tiles and per-user saved layouts.
 pub mod dashboards_api;
 
+/// BL4861: HTTP API for the operations crates (grc-sod, industries, packs).
+pub mod ops_api;
+
 #[tokio::main]
 async fn main() {
     let port: u16 = std::env::var("SANKASI_PORT")
@@ -250,7 +253,9 @@ async fn main() {
         // BL4857: analytics-store / dashboards / mdg HTTP surface.
         .merge(analytics_api::router(analytics_api::AnalyticsState::new(
             pool.clone(),
-        )));
+        )))
+        // BL4861: operations crates surface (grc-sod, industries, packs).
+        .merge(ops_api::router(ops_api::OpsState::new(pool.clone())));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     eprintln!("sankasi-server listening on {addr}");

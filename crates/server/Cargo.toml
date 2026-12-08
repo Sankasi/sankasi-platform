@@ -37,6 +37,8 @@ sankasi-audit = { path = "../audit" }
 sankasi-flow = { path = "../flow" }
 sankasi-knowledge = { path = "../knowledge" }
 sankasi-grc-sod = { path = "../grc-sod" }
+sankasi-industries = { path = "../industries" }
+sankasi-packs = { path = "../packs" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
