@@ -15,6 +15,7 @@ use std::sync::Arc;
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 mod finance_api;
 mod hr_api;
+mod people_api;
 mod rest;
 
 use serde::{Deserialize, Serialize};
@@ -250,6 +251,8 @@ async fn main() {
         .merge(dashboards_api::router(dash))
         .merge(admin_api::router(admin_api::AdminState::new(pool.clone())))
         .merge(hr_api::router(hr_api::HrState::new(pool.clone())))
+        // BL4855: people HTTP surface (recruiting, performance-learning).
+        .merge(people_api::router(people_api::PeopleState::new(pool.clone())))
         // BL4857: analytics-store / dashboards / mdg HTTP surface.
         .merge(analytics_api::router(analytics_api::AnalyticsState::new(
             pool.clone(),

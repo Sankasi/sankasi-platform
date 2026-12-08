@@ -27,6 +27,8 @@ sankasi-purchasing = { path = "../purchasing" }
 sankasi-inventory = { path = "../inventory" }
 sankasi-manufacturing = { path = "../manufacturing" }
 sankasi-hr = { path = "../hr" }
+sankasi-recruiting = { path = "../recruiting" }
+sankasi-performance-learning = { path = "../performance-learning" }
 sankasi-payroll-in = { path = "../payroll-in" }
 sankasi-treasury = { path = "../treasury" }
 sankasi-projects = { path = "../projects" }
