@@ -79,7 +79,6 @@ pub async fn setup_community_schema(pool: &PgPool) -> Result<()> {
 /// `auto_threshold` the shipped rule moves it into the moderation queue.
 /// Every flag row is persisted; a duplicate flagger is rejected.
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
 pub async fn flag_community_content(
     pool: &PgPool,
     tenant_id: Uuid,

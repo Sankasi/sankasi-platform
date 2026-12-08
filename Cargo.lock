@@ -2847,6 +2847,7 @@ dependencies = [
  "sankasi-audit",
  "sankasi-commerce-b2b",
  "sankasi-core",
+ "sankasi-cpq",
  "sankasi-crm",
  "sankasi-dashboards",
  "sankasi-db",
