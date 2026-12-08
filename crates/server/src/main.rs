@@ -71,6 +71,10 @@ pub mod cpq_revenue_api;
 pub mod admin_api;
 /// BL4857: HTTP API for the analytics crates (analytics-store, dashboards, mdg).
 pub mod analytics_api;
+
+/// BL4860: HTTP API for the core crates — formula (expression evaluation),
+/// script (trigger objects) and jobs (the platform_job queue).
+pub mod core_api;
 /// BL4784: home dashboards — role-based KPI tiles and per-user saved layouts.
 pub mod dashboards_api;
 
@@ -258,7 +262,9 @@ async fn main() {
             pool.clone(),
         )))
         // BL4861: operations crates surface (grc-sod, industries, packs).
-        .merge(ops_api::router(ops_api::OpsState::new(pool.clone())));
+        .merge(ops_api::router(ops_api::OpsState::new(pool.clone())))
+        // BL4860: formula / script / jobs HTTP surface.
+        .merge(core_api::router(core_api::CoreState::new(pool.clone())));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     eprintln!("sankasi-server listening on {addr}");

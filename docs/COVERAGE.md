@@ -139,8 +139,8 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 74 | Community builder (drag-and-drop pages) | Exp | M5 | done | `portal` ([spec](specs/portal.md), test `bl4683_page_valid_layout_passes`) |
 | 75 | Community templates (pre-built layouts) | Exp | M5 | done | `portal` ([spec](specs/portal.md), test `bl4683_template_instantiates_new_tenant_scoped_page`) |
 | 76 | Gamification (badges, points, leaderboards) | Exp | M6 | done | `marketing` (test `bl4685_row76_award_points_and_earn_badges`, `bl4685_row76_leaderboard_ranks_with_ties`) |
-| 77 | Content moderation (flagging, approval) | Exp | M6 | partial | `portal` (bl4685_moderation: ModerationItem::flag/approve/remove, pre_screen_content) |
-| 78 | Single sign-on for communities | Sec | M4 | partial | `portal` ([spec](specs/portal.md)) |
+| 77 | Content moderation (flagging, approval) | Exp | M6 | done | `portal` (bl4851_community: flag_community_content/decide_moderation/moderation_queue, wired into the shipped portal schema; test `bl4851_row77_moderation_flag_queue_decide_e2e`) |
+| 78 | Single sign-on for communities | Sec | M4 | done | `portal` (bl4851_community: configure_community_idp/community_sso_login over bl4828_sso rules, wired into the shipped portal schema; test `bl4851_row78_community_sso_login_e2e`) |
 | 79 | Audience targeting (personalised content) | Exp | M6 | done | `marketing` (test `bl4685_row79_audience_targeting_selects_by_priority`, `bl4685_row79_criterion_operators`) |
 | 80 | Reputation management (reviews, ratings) | Exp | M6 | done | `marketing` (test `bl4685_row80_validate_review_rules`, `bl4685_row80_rating_summary_counts_published_only`) |
 

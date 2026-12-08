@@ -12,6 +12,8 @@ path = "src/main.rs"
 axum = "0.7"
 tokio = { version = "1", features = ["full"] }
 sankasi-script = { path = "../script" }
+sankasi-formula = { path = "../formula" }
+sankasi-jobs = { path = "../jobs" }
 sankasi-crm = { path = "../../apps/crm" }
 sankasi-api = { path = "../api" }
 sankasi-ledger = { path = "../ledger" }
