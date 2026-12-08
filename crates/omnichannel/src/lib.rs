@@ -764,6 +764,102 @@ pub async fn route_work_item(pool: &PgPool, tenant_id: Uuid, item_id: Uuid) -> R
     }
 }
 
+// ---------------------------------------------------------------------------
+// BL4848 — Row #24: Omni-channel routing (skills, capacity)
+// ---------------------------------------------------------------------------
+
+/// Extract the required skills from a work item's metadata: the
+/// `"required_skills"` key holds a JSON array of skill strings.
+pub fn required_skills_from_metadata(metadata: &serde_json::Value) -> Vec<String> {
+    metadata
+        .get("required_skills")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// True when the agent's skill list (a JSON array of strings) covers every
+/// required skill. An agent with a non-array skill list never matches when
+/// skills are required; no requirements match any agent with spare capacity.
+pub fn agent_matches_skills(agent_skills: &serde_json::Value, required: &[String]) -> bool {
+    if required.is_empty() {
+        return true;
+    }
+    let owned: Option<Vec<&str>> = agent_skills
+        .as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_str()).collect());
+    match owned {
+        Some(list) => required.iter().all(|r| list.iter().any(|s| s == r)),
+        None => false,
+    }
+}
+
+/// Route a work item with skill matching (row 24): consider only online/busy
+/// agents with spare capacity whose skills cover every required skill, then
+/// pick the lowest load/capacity ratio (ties by smaller agent id). With no
+/// skill requirements this behaves like least-loaded routing; when no agent
+/// matches, the item stays queued.
+pub async fn route_work_item_skill_match(
+    pool: &PgPool,
+    tenant_id: Uuid,
+    item_id: Uuid,
+) -> Result<WorkItem> {
+    let item = get_work_item(pool, tenant_id, item_id).await?;
+    if item.status != WorkItemStatus::Queued {
+        return Err(OmnichannelError::InvalidState(format!(
+            "cannot route item in status {:?}",
+            item.status
+        )));
+    }
+
+    let required = required_skills_from_metadata(&item.metadata);
+    let agents: Vec<AgentProfile> = sqlx::query_as(
+        "SELECT id, tenant_id, user_id, max_capacity, current_load,
+                presence_state, last_heartbeat_at, skills, created_at
+         FROM oc_agent_profiles
+         WHERE tenant_id = $1
+           AND presence_state IN ('online', 'busy')
+           AND current_load < max_capacity",
+    )
+    .bind(tenant_id)
+    .fetch_all(pool)
+    .await?;
+
+    let picked = agents
+        .iter()
+        .filter(|a| agent_matches_skills(&a.skills, &required))
+        .min_by(|a, b| {
+            let ra = a.current_load as f64 / a.max_capacity as f64;
+            let rb = b.current_load as f64 / b.max_capacity as f64;
+            ra.partial_cmp(&rb)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.id.as_bytes().cmp(b.id.as_bytes()))
+        });
+
+    match picked {
+        Some(a) => {
+            let row: WorkItem = sqlx::query_as(
+                "UPDATE oc_work_items SET status = 'routed', assigned_agent_id = $3, routed_at = now()
+                 WHERE id = $1 AND tenant_id = $2
+                 RETURNING id, tenant_id, channel_id, external_ref, subject, priority, status,
+                           assigned_agent_id, routed_at, accepted_at, completed_at,
+                           customer_name, customer_email, metadata, created_at",
+            )
+            .bind(item_id)
+            .bind(tenant_id)
+            .bind(a.id)
+            .fetch_one(pool)
+            .await?;
+            Ok(row)
+        }
+        None => Ok(item),
+    }
+}
+
 pub async fn accept_work_item(
     pool: &PgPool,
     tenant_id: Uuid,
@@ -1487,6 +1583,224 @@ mod tests {
             channel_type: ChannelType::Chat,
             config: serde_json::json!({}),
         }
+    }
+
+    /// BL4848 row 24: skill match picks the agent whose skills cover the
+    /// required skills, lowest load ratio first.
+    #[tokio::test]
+    async fn bl4848_skill_match_routes_by_skills_and_capacity() {
+        let pool = setup().await;
+        let tenant = Uuid::new_v4();
+        let ch = create_channel(&pool, tenant, &test_channel_input("Email"))
+            .await
+            .unwrap();
+
+        let generalist = create_agent(
+            &pool,
+            tenant,
+            &CreateAgentInput {
+                user_id: Uuid::new_v4(),
+                max_capacity: 5,
+                skills: serde_json::json!(["general"]),
+            },
+        )
+        .await
+        .unwrap();
+        let billing = create_agent(
+            &pool,
+            tenant,
+            &CreateAgentInput {
+                user_id: Uuid::new_v4(),
+                max_capacity: 5,
+                skills: serde_json::json!(["billing"]),
+            },
+        )
+        .await
+        .unwrap();
+        update_presence(&pool, tenant, generalist.id, PresenceState::Online)
+            .await
+            .unwrap();
+        update_presence(&pool, tenant, billing.id, PresenceState::Online)
+            .await
+            .unwrap();
+
+        let item = create_work_item(
+            &pool,
+            tenant,
+            &CreateWorkItemInput {
+                channel_id: ch.id,
+                external_ref: None,
+                subject: "invoice dispute".into(),
+                priority: WorkItemPriority::Medium,
+                customer_name: None,
+                customer_email: None,
+                metadata: serde_json::json!({"required_skills": ["billing"]}),
+            },
+        )
+        .await
+        .unwrap();
+        let routed = route_work_item_skill_match(&pool, tenant, item.id)
+            .await
+            .unwrap();
+        assert_eq!(routed.status, WorkItemStatus::Routed);
+        assert_eq!(routed.assigned_agent_id, Some(billing.id));
+
+        // required_skills extracted from metadata
+        assert_eq!(
+            required_skills_from_metadata(&routed.metadata),
+            vec!["billing".to_string()]
+        );
+        assert!(agent_matches_skills(
+            &serde_json::json!(["billing", "payments"]),
+            &["billing".to_string()]
+        ));
+        assert!(!agent_matches_skills(
+            &serde_json::json!(["general"]),
+            &["billing".to_string()]
+        ));
+    }
+
+    /// BL4848 row 24: no skill match, no required skills, and capacity
+    /// behaviour.
+    #[tokio::test]
+    async fn bl4848_skill_match_queues_when_no_agent_fits() {
+        let pool = setup().await;
+        let tenant = Uuid::new_v4();
+        let ch = create_channel(&pool, tenant, &test_channel_input("Chat"))
+            .await
+            .unwrap();
+        let expert = create_agent(
+            &pool,
+            tenant,
+            &CreateAgentInput {
+                user_id: Uuid::new_v4(),
+                max_capacity: 5,
+                skills: serde_json::json!(["french"]),
+            },
+        )
+        .await
+        .unwrap();
+        update_presence(&pool, tenant, expert.id, PresenceState::Online)
+            .await
+            .unwrap();
+
+        // nobody has the required skill: item stays queued
+        let item = create_work_item(
+            &pool,
+            tenant,
+            &CreateWorkItemInput {
+                channel_id: ch.id,
+                external_ref: None,
+                subject: "needs german".into(),
+                priority: WorkItemPriority::Medium,
+                customer_name: None,
+                customer_email: None,
+                metadata: serde_json::json!({"required_skills": ["german"]}),
+            },
+        )
+        .await
+        .unwrap();
+        let out = route_work_item_skill_match(&pool, tenant, item.id)
+            .await
+            .unwrap();
+        assert_eq!(out.status, WorkItemStatus::Queued);
+        assert_eq!(out.assigned_agent_id, None);
+
+        // no required skills: behaves like least-loaded, any online agent fits
+        let plain = create_work_item(
+            &pool,
+            tenant,
+            &CreateWorkItemInput {
+                channel_id: ch.id,
+                external_ref: None,
+                subject: "generic question".into(),
+                priority: WorkItemPriority::Medium,
+                customer_name: None,
+                customer_email: None,
+                metadata: serde_json::json!({}),
+            },
+        )
+        .await
+        .unwrap();
+        let routed = route_work_item_skill_match(&pool, tenant, plain.id)
+            .await
+            .unwrap();
+        assert_eq!(routed.status, WorkItemStatus::Routed);
+        assert_eq!(routed.assigned_agent_id, Some(expert.id));
+
+        // lowest load ratio wins when skills do not restrict the choice
+        let full = create_agent(
+            &pool,
+            tenant,
+            &CreateAgentInput {
+                user_id: Uuid::new_v4(),
+                max_capacity: 1,
+                skills: serde_json::json!(["general"]),
+            },
+        )
+        .await
+        .unwrap();
+        update_presence(&pool, tenant, full.id, PresenceState::Online)
+            .await
+            .unwrap();
+        // expert already carries load 1/5 (ratio 0.2); full agent is 0/1 (0.0)
+        sqlx::query("UPDATE oc_agent_profiles SET current_load = 1 WHERE id = $1")
+            .bind(expert.id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let crowded = create_work_item(
+            &pool,
+            tenant,
+            &CreateWorkItemInput {
+                channel_id: ch.id,
+                external_ref: None,
+                subject: "another one".into(),
+                priority: WorkItemPriority::Medium,
+                customer_name: None,
+                customer_email: None,
+                metadata: serde_json::json!({}),
+            },
+        )
+        .await
+        .unwrap();
+        let routed2 = route_work_item_skill_match(&pool, tenant, crowded.id)
+            .await
+            .unwrap();
+        assert_eq!(routed2.assigned_agent_id, Some(full.id));
+
+        // an agent at capacity (load >= max) is never picked even with the skill:
+        // put both agents at full capacity so nobody fits the french item
+        sqlx::query("UPDATE oc_agent_profiles SET current_load = 5 WHERE id = $1")
+            .bind(full.id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE oc_agent_profiles SET current_load = 5 WHERE id = $1")
+            .bind(expert.id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let last = create_work_item(
+            &pool,
+            tenant,
+            &CreateWorkItemInput {
+                channel_id: ch.id,
+                external_ref: None,
+                subject: "one more".into(),
+                priority: WorkItemPriority::Medium,
+                customer_name: None,
+                customer_email: None,
+                metadata: serde_json::json!({"required_skills": ["french"]}),
+            },
+        )
+        .await
+        .unwrap();
+        let out3 = route_work_item_skill_match(&pool, tenant, last.id)
+            .await
+            .unwrap();
+        assert_eq!(out3.status, WorkItemStatus::Queued);
+        assert_eq!(out3.assigned_agent_id, None);
     }
 
     fn test_agent_input(user_id: Uuid) -> CreateAgentInput {

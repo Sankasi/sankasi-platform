@@ -71,14 +71,14 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 21 | Case management (create, route, escalate) | CRM | M2 | done | `crm` (test `bl4632_case_create_route_and_escalate`, [spec](specs/crm.md)) |
 | 22 | Knowledge base (articles, search) | CRM | M3 | partial | `knowledge_base` ([spec](specs/knowledge-base.md)) |
 | 23 | Service console (multi-channel workspace) | CRM | M3 | done | `crm` (test `bl4632_sales_console_tabs_persist_and_restore`, [spec](specs/crm.md)) |
-| 24 | Omni-channel routing (skills, capacity) | CRM | M4 | partial | `omnichannel` ([spec](specs/omnichannel.md)) |
+| 24 | Omni-channel routing (skills, capacity) | CRM | M4 | done | `omnichannel` ([spec](specs/omnichannel.md), tests `bl4848_skill_match_routes_by_skills_and_capacity`, `bl4848_skill_match_queues_when_no_agent_fits`) |
 | 25 | Email-to-case (parsing, threading) | CRM | M3 | done | `crm` (test `bl4669_email_to_case_threads_replies`, [spec](specs/crm.md)) |
 | 26 | Web-to-case (embedded forms) | CRM | M3 | done | `crm` (test `bl4669_web_to_case_builds_record_and_rejects_spam`, [spec](specs/crm.md)) |
 | 27 | Chat (live agent, pre-chat forms) | CRM | M5 | done | `omnichannel` ([spec](specs/omnichannel.md), tests `bl4683_chat_routes_to_least_loaded_online_agent`, `bl4683_chat_prechat_form_validates`) |
 | 28 | Voice (CTI integration, call logging) | CRM | M6 | done | `flow` (`CallLog`, `validate_call_log`, `log_call_and_route`, tests `bl4684_call_log_routes_to_auto_response`, `bl4684_call_log_rejects_invalid`) |
 | 29 | Social customer service (social listening) | CRM | M6 | partial | `omnichannel` ([spec](specs/omnichannel.md)) |
 | 30 | Field service (work orders, scheduling) | CRM | M5 | done | `field_service` (tests `bl4588_create_work_order`, `bl4588_job_start_complete_lifecycle`, [spec](specs/field-service.md)) |
-| 31 | Self-service portal (customer community) | Exp | M4 | partial | `portal` ([spec](specs/portal.md)) |
+| 31 | Self-service portal (customer community) | Exp | M4 | done | `portal` ([spec](specs/portal.md), test `bl4828_row31_customer_self_service_e2e`: register, authenticate, submit case, comment, own-cases scoping) |
 | 32 | Entitlements (SLA tracking, milestones) | CRM | M4 | done | `crm` (test `bl4669_entitlement_active_window_and_milestones`, [spec](specs/crm.md)) |
 | 33 | Service level agreements (escalation rules) | CRM | M4 | done | `crm` (test `bl4669_sla_escalation_highest_matching_threshold`, [spec](specs/crm.md)) |
 | 34 | Macros (one-click case actions) | CRM | M5 | partial | `flow_engine` ([spec](specs/flow-engine.md)) |
@@ -133,8 +133,8 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
-| 71 | Customer portal (self-service, cases) | Exp | M4 | partial | `portal` ([spec](specs/portal.md)) |
-| 72 | Partner portal (leads, deals, training) | Exp | M5 | partial | `portal` ([spec](specs/portal.md)) |
+| 71 | Customer portal (self-service, cases) | Exp | M4 | done | `portal` ([spec](specs/portal.md), test `bl4828_row31_customer_self_service_e2e`: case submit/comment/list scoped per user) |
+| 72 | Partner portal (leads, deals, training) | Exp | M5 | done | `portal` ([spec](specs/portal.md), test `bl4828_row72_partner_portal_deal_registration_e2e`: partner user registers a deal, portal-scoped) |
 | 73 | Employee portal (HR, onboarding) | Exp | M5 | done | `hr` ([spec](specs/hr-core.md), tests `bl4666_employee_portal_objects_expose_request_and_checklist`, `bl4666_onboarding_complete_requires_all_items_done`) |
 | 74 | Community builder (drag-and-drop pages) | Exp | M5 | done | `portal` ([spec](specs/portal.md), test `bl4683_page_valid_layout_passes`) |
 | 75 | Community templates (pre-built layouts) | Exp | M5 | done | `portal` ([spec](specs/portal.md), test `bl4683_template_instantiates_new_tenant_scoped_page`) |
