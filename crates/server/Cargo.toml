@@ -33,6 +33,8 @@ sankasi-recruiting = { path = "../recruiting" }
 sankasi-performance-learning = { path = "../performance-learning" }
 sankasi-payroll-in = { path = "../payroll-in" }
 sankasi-treasury = { path = "../treasury" }
+sankasi-payroll-us = { path = "../payroll-us" }
+sankasi-expenses = { path = "../expenses" }
 sankasi-projects = { path = "../projects" }
 sankasi-dashboards = { path = "../dashboards" }
 sankasi-analytics-store = { path = "../analytics-store" }

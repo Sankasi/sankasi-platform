@@ -66,12 +66,13 @@ pub mod cpq_api;
 /// renewals (row 96), over the cpq_revenue schema and the shipped sankasi-cpq
 /// logic, alongside the BL4850 CPQ endpoints.
 pub mod cpq_revenue_api;
-
-/// BL4783: admin and security endpoints (users, profiles, SoD, audit, tenant settings).
-pub mod admin_api;
+/// BL4859: HTTP API for the finance crates expenses, payroll-in, payroll-us.
+pub mod finance2_api;
 /// BL4857: HTTP API for the analytics crates (analytics-store, dashboards, mdg).
 pub mod analytics_api;
 
+/// BL4783: admin and security endpoints (users, profiles, SoD, audit, tenant settings).
+pub mod admin_api;
 /// BL4860: HTTP API for the core crates — formula (expression evaluation),
 /// script (trigger objects) and jobs (the platform_job queue).
 pub mod core_api;
@@ -257,6 +258,8 @@ async fn main() {
         .merge(hr_api::router(hr_api::HrState::new(pool.clone())))
         // BL4855: people HTTP surface (recruiting, performance-learning).
         .merge(people_api::router(people_api::PeopleState::new(pool.clone())))
+        // BL4859: expenses / payroll-in / payroll-us HTTP surface.
+        .merge(finance2_api::router(finance2_api::Fin2State::new(pool.clone())))
         // BL4857: analytics-store / dashboards / mdg HTTP surface.
         .merge(analytics_api::router(analytics_api::AnalyticsState::new(
             pool.clone(),
