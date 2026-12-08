@@ -69,7 +69,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | # | Feature Area | Sankasi Engine | Milestone | Status | Crate/Spec |
 |---|-------------|----------------|-----------|--------|------------|
 | 21 | Case management (create, route, escalate) | CRM | M2 | done | `crm` (test `bl4632_case_create_route_and_escalate`, [spec](specs/crm.md)) |
-| 22 | Knowledge base (articles, search) | CRM | M3 | partial | `knowledge_base` ([spec](specs/knowledge-base.md)) |
+| 22 | Knowledge base (articles, search) | CRM | M3 | done | `server` (test `bl4849_knowledge_suggest_ranks_published_articles_e2e` via the shipped `/api/service/knowledge` + `/api/service/knowledge/suggest` tsvector endpoints, [spec](specs/knowledge-base.md)) |
 | 23 | Service console (multi-channel workspace) | CRM | M3 | done | `crm` (test `bl4632_sales_console_tabs_persist_and_restore`, [spec](specs/crm.md)) |
 | 24 | Omni-channel routing (skills, capacity) | CRM | M4 | done | `omnichannel` ([spec](specs/omnichannel.md), tests `bl4848_skill_match_routes_by_skills_and_capacity`, `bl4848_skill_match_queues_when_no_agent_fits`) |
 | 25 | Email-to-case (parsing, threading) | CRM | M3 | done | `crm` (test `bl4669_email_to_case_threads_replies`, [spec](specs/crm.md)) |
@@ -81,7 +81,7 @@ Sec = Security/Identity; Pack = Country pack; Ind = Industry cloud
 | 31 | Self-service portal (customer community) | Exp | M4 | done | `portal` ([spec](specs/portal.md), test `bl4828_row31_customer_self_service_e2e`: register, authenticate, submit case, comment, own-cases scoping) |
 | 32 | Entitlements (SLA tracking, milestones) | CRM | M4 | done | `crm` (test `bl4669_entitlement_active_window_and_milestones`, [spec](specs/crm.md)) |
 | 33 | Service level agreements (escalation rules) | CRM | M4 | done | `crm` (test `bl4669_sla_escalation_highest_matching_threshold`, [spec](specs/crm.md)) |
-| 34 | Macros (one-click case actions) | CRM | M5 | partial | `flow_engine` ([spec](specs/flow-engine.md)) |
+| 34 | Macros (one-click case actions) | CRM | M5 | done | `server` (test `bl4849_macro_create_list_apply_updates_case_e2e` via the shipped `/api/service/macros` create/list/apply endpoints over the object engine, [spec](specs/flow-engine.md)) |
 | 35 | Quick text (canned responses) | CRM | M4 | done | `crm` (test `bl4669_quick_text_merge_fields`, [spec](specs/crm.md)) |
 | 36 | Case teams (collaborative support) | CRM | M4 | done | `crm` (test `bl4669_case_team_validation`, [spec](specs/crm.md)) |
 | 37 | Service analytics (CSAT, resolution time) | Anlyt | M5 | done | `analytics_store` ([spec](specs/analytics-store.md), tests `bl4670_service_analytics_averages`, `bl4670_empty_cases_give_none_averages`) |

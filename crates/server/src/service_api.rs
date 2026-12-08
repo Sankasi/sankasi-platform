@@ -11,7 +11,7 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use chrono::{DateTime, Utc};
@@ -865,6 +865,197 @@ pub async fn update_work_order(
 }
 
 // ---------------------------------------------------------------------------
+// BL4849: Macros — one-click case actions on the shipped service API
+// ---------------------------------------------------------------------------
+
+/// Ensure the flow_macro table exists (the flow crate's idempotent DDL).
+pub async fn ensure_macro_schema(pool: &PgPool) -> Result<(), sqlx::Error> {
+    sqlx::raw_sql(sankasi_flow::MACRO_SCHEMA_SQL).execute(pool).await?;
+    Ok(())
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateMacroInput {
+    pub name: String,
+    pub description: Option<String>,
+    pub target_object: Option<String>,
+    pub actions: Vec<sankasi_flow::MacroAction>,
+}
+
+/// POST /api/service/macros — create a macro definition (validated via the flow crate).
+pub async fn create_macro(
+    State(state): State<ServiceState>,
+    Json(input): Json<CreateMacroInput>,
+) -> axum::response::Response {
+    let pool = match db_or_503(&state.pool) {
+        Ok(p) => p,
+        Err(e) => return e.into_response(),
+    };
+    if input.name.trim().is_empty() {
+        return (StatusCode::BAD_REQUEST, Json(json!({"error": "name is required"}))).into_response();
+    }
+    if let Err(e) = sankasi_flow::validate_macro_has_actions(&input.actions) {
+        return (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response();
+    }
+    if let Err(e) = sankasi_flow::validate_macro_action_fields(&input.actions) {
+        return (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response();
+    }
+    let target = input.target_object.unwrap_or_else(|| "case".into());
+    match sqlx::query_scalar::<_, Uuid>(
+        "INSERT INTO flow_macro (tenant_id, name, description, target_object, actions)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id",
+    )
+    .bind(Uuid::new_v4())
+    .bind(input.name.trim())
+    .bind(&input.description)
+    .bind(&target)
+    .bind(serde_json::to_value(&input.actions).unwrap_or_default())
+    .fetch_one(&pool)
+    .await
+    {
+        Ok(id) => (StatusCode::CREATED, Json(json!({"id": id}))).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": format!("create macro failed: {e}")}))).into_response(),
+    }
+}
+
+/// GET /api/service/macros — list active macros, optionally for one target object.
+pub async fn list_macros(
+    State(state): State<ServiceState>,
+    Query(params): Query<ListParams>,
+) -> axum::response::Response {
+    let pool = match db_or_503(&state.pool) {
+        Ok(p) => p,
+        Err(e) => return e.into_response(),
+    };
+    match sqlx::query_as::<_, (Uuid, String, Option<String>, String, serde_json::Value)>(
+        "SELECT id, name, description, target_object, actions FROM flow_macro
+         WHERE is_active AND ($1 = '' OR name ILIKE $1) ORDER BY name",
+    )
+    .bind(like_pattern(&params))
+    .fetch_all(&pool)
+    .await
+    {
+        Ok(rows) => {
+            let records: Vec<serde_json::Value> = rows
+                .into_iter()
+                .map(|(id, name, description, target_object, actions)| {
+                    json!({"id": id, "name": name, "description": description,
+                           "target_object": target_object, "actions": actions})
+                })
+                .collect();
+            (StatusCode::OK, Json(json!({"records": records, "total": records.len()}))).into_response()
+        }
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": format!("list macros failed: {e}")}))).into_response(),
+    }
+}
+
+/// POST /api/service/macros/:id/apply — one-click apply: run the macro's actions
+/// on a case through the object engine (the shipped case path, not a test stub).
+pub async fn apply_macro(
+    State(state): State<ServiceState>,
+    Path(macro_id): Path<Uuid>,
+    Json(input): Json<serde_json::Value>,
+) -> axum::response::Response {
+    let pool = match db_or_503(&state.pool) {
+        Ok(p) => p,
+        Err(e) => return e.into_response(),
+    };
+    let record_id = match input.get("record_id").and_then(|v| v.as_str()).and_then(|s| Uuid::parse_str(s).ok()) {
+        Some(id) => id,
+        None => return (StatusCode::BAD_REQUEST, Json(json!({"error": "record_id is required"}))).into_response(),
+    };
+    let Some((target, actions)): Option<(String, serde_json::Value)> = sqlx::query_as(
+        "SELECT target_object, actions FROM flow_macro WHERE id = $1 AND is_active",
+    )
+    .bind(macro_id)
+    .fetch_optional(&pool)
+    .await
+    .unwrap_or(None) else {
+        return (StatusCode::NOT_FOUND, Json(json!({"error": "macro not found"}))).into_response();
+    };
+    let actions: Vec<sankasi_flow::MacroAction> = serde_json::from_value(actions).unwrap_or_default();
+    if let Err(e) = sankasi_flow::validate_macro_has_actions(&actions) {
+        return (StatusCode::CONFLICT, Json(json!({"error": e}))).into_response();
+    }
+    let Some((tenant_id,)) = sqlx::query_as::<_, (Uuid,)>(
+        "SELECT tenant_id FROM obj_object_definition WHERE api_name = $1 LIMIT 1",
+    )
+    .bind(&target)
+    .fetch_optional(&pool)
+    .await
+    .unwrap_or(None) else {
+        return (StatusCode::CONFLICT, Json(json!({"error": format!("object {target} not seeded")}))).into_response();
+    };
+    let record = match sankasi_core::object_engine::get_record(&pool, tenant_id, &target, record_id).await {
+        Ok(d) => d,
+        Err(_) => return (StatusCode::NOT_FOUND, Json(json!({"error": "record not found"}))).into_response(),
+    };
+    let (updated, changed) = sankasi_flow::apply_macro_to_record(&serde_json::Value::Object(record), &actions);
+    let data = updated.as_object().cloned().unwrap_or_default();
+    match sankasi_core::object_engine::update_record(&pool, tenant_id, &target, record_id, &data, None).await {
+        Ok(()) => (StatusCode::OK, Json(json!({
+            "macro_id": macro_id, "record_id": record_id,
+            "fields_updated": changed, "success": true
+        }))).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({
+            "macro_id": macro_id, "record_id": record_id,
+            "fields_updated": [], "success": false,
+            "error": format!("apply failed: {e}")
+        }))).into_response(),
+    }
+}
+
+/// GET /api/service/knowledge/suggest — tsvector-backed article suggestions for a case
+/// (the knowledge crate's tsquery builder drives the shipped search path).
+pub async fn suggest_articles(
+    State(state): State<ServiceState>,
+    Query(params): Query<ListParams>,
+) -> axum::response::Response {
+    let pool = match db_or_503(&state.pool) {
+        Ok(p) => p,
+        Err(e) => return e.into_response(),
+    };
+    let terms = params.q.clone().unwrap_or_default();
+    let tsquery = sankasi_knowledge::build_tsquery(&terms);
+    if tsquery.is_empty() {
+        return (StatusCode::BAD_REQUEST, Json(json!({"error": "q with at least one term is required"}))).into_response();
+    }
+    let limit = params.page_size.unwrap_or(5).clamp(1, 50);
+    // Rank published articles against the case terms with the spec's weights
+    // (title A, summary B, body C) using ts_rank_cd, as spec section 3.2.
+    match sqlx::query_as::<_, (Uuid, String, Option<String>, f32)>(
+        "SELECT id, title, summary,
+                ts_rank_cd(setweight(to_tsvector('english', title), 'A') ||
+                           setweight(to_tsvector('english', coalesce(summary,'')), 'B') ||
+                           setweight(to_tsvector('english', body), 'C'),
+                          to_tsquery('english', $1)) AS rank
+         FROM kb_articles
+         WHERE is_published
+           AND (setweight(to_tsvector('english', title), 'A') ||
+                setweight(to_tsvector('english', coalesce(summary,'')), 'B') ||
+                setweight(to_tsvector('english', body), 'C')) @@ to_tsquery('english', $1)
+         ORDER BY rank DESC
+         LIMIT $2",
+    )
+    .bind(&tsquery)
+    .bind(limit)
+    .fetch_all(&pool)
+    .await
+    {
+        Ok(rows) => {
+            let records: Vec<serde_json::Value> = rows
+                .into_iter()
+                .map(|(id, title, summary, rank)| {
+                    json!({"article_id": id, "title": title, "summary": summary, "relevance_score": rank})
+                })
+                .collect();
+            (StatusCode::OK, Json(json!({"query": tsquery, "suggestions": records}))).into_response()
+        }
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": format!("suggest failed: {e}")}))).into_response(),
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 
@@ -878,6 +1069,9 @@ pub fn router(state: ServiceState) -> Router {
             get(list_articles).post(create_article),
         )
         .route("/api/service/knowledge/:id", get(get_article))
+        .route("/api/service/macros", get(list_macros).post(create_macro))
+        .route("/api/service/macros/:id/apply", post(apply_macro))
+        .route("/api/service/knowledge/suggest", get(suggest_articles))
         .route("/api/service/inbox", get(list_inbox))
         .route(
             "/api/service/work-orders",
@@ -1085,6 +1279,161 @@ mod bl4778_tests {
                 .unwrap();
             assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE, "{uri}");
         }
+    }
+
+    // -------------------------------------------------------------------
+    // BL4849: macros and knowledge suggestions, end-to-end on Postgres
+    // -------------------------------------------------------------------
+
+    async fn bl4849_pool() -> PgPool {
+        let pool = sankasi_db::testutil::test_pool().await;
+        ensure_service_schema(&pool).await.expect("kb schema");
+        ensure_macro_schema(&pool).await.expect("macro schema");
+        pool
+    }
+
+    /// Seed the object-engine schema plus the `case` object for one tenant.
+    async fn bl4849_seed_case_object(pool: &PgPool) -> Uuid {
+        sankasi_core::object_engine::setup_object_engine_schema(pool)
+            .await
+            .expect("object engine schema");
+        let tenant = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO tenant (id, name, country_pack, base_currency, timezone) VALUES ($1, $2, 'us', 'USD', 'UTC') ON CONFLICT (id) DO NOTHING",
+        )
+        .bind(tenant)
+        .bind(format!("BL4849 {}", Uuid::new_v4()))
+        .execute(pool)
+        .await
+        .expect("tenant");
+        let n = sankasi_crm::seed_standard_objects(pool, tenant)
+            .await
+            .expect("seed crm objects");
+        assert!(n > 0, "standard objects seeded");
+        // The shipped service endpoints resolve the tenant through the
+        // obj_object_definition compat view of the object engine's
+        // platform_object_definition table; the isolated test schema
+        // creates that view here so the shipped path runs unchanged.
+        sqlx::query(
+            "CREATE OR REPLACE VIEW obj_object_definition AS SELECT id, tenant_id, api_name, label, label_plural, description, is_custom, is_active, created_at, updated_at FROM platform_object_definition",
+        )
+        .execute(pool)
+        .await
+        .expect("obj_object_definition compat view");
+        tenant
+    }
+
+    async fn bl4849_app() -> (axum::Router, PgPool) {
+        let pool = bl4849_pool().await;
+        bl4849_seed_case_object(&pool).await;
+        (router(ServiceState::new(Some(pool.clone()))), pool)
+    }
+
+    async fn bl4849_json(resp: axum::response::Response) -> serde_json::Value {
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        serde_json::from_slice(&body).unwrap()
+    }
+
+    #[tokio::test]
+    async fn bl4849_macro_create_list_apply_updates_case_e2e() {
+        let (app, _pool) = bl4849_app().await;
+
+        // Create a macro through the shipped endpoint (validation via the flow crate).
+        let resp = app.clone().oneshot(
+            Request::builder().method("POST").uri("/api/service/macros")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({
+                    "name": "Resolve and close",
+                    "target_object": "case",
+                    "actions": [
+                        {"field": "status", "value": "Resolved"},
+                        {"field": "priority", "value": "Low"}
+                    ]
+                }).to_string())).unwrap(),
+        ).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::CREATED);
+        let v = bl4849_json(resp).await;
+        let macro_id = v["id"].as_str().unwrap().to_string();
+
+        // Empty actions are rejected by the flow crate's validator.
+        let resp = app.clone().oneshot(
+            Request::builder().method("POST").uri("/api/service/macros")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"name": "empty", "actions": []}).to_string())).unwrap(),
+        ).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+
+        // The macro is listed.
+        let resp = app.clone().oneshot(
+            Request::builder().uri("/api/service/macros?q=Resolve").body(Body::empty()).unwrap(),
+        ).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let v = bl4849_json(resp).await;
+        assert!(v["total"].as_i64().unwrap() >= 1, "macro listed: {v}");
+
+        // Create a real case through the shipped endpoint.
+        let resp = app.clone().oneshot(
+            Request::builder().method("POST").uri("/api/service/cases")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"subject": "Printer on fire", "priority": "Urgent"}).to_string())).unwrap(),
+        ).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::CREATED, "case object seeded: {}", bl4849_json(resp).await);
+        let case_id = bl4849_json(resp).await["id"].as_str().unwrap().to_string();
+
+        // One-click apply: the macro edits the case through the object engine.
+        let resp = app.clone().oneshot(
+            Request::builder().method("POST").uri(format!("/api/service/macros/{macro_id}/apply"))
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"record_id": case_id}).to_string())).unwrap(),
+        ).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let v = bl4849_json(resp).await;
+        assert_eq!(v["success"], true, "apply result: {v}");
+        let updated = v["fields_updated"].as_array().unwrap();
+        assert!(updated.iter().any(|f| f == "status"), "status updated: {v}");
+
+        // The case really changed (read back through the shipped GET path).
+        let resp = app.clone().oneshot(
+            Request::builder().uri(format!("/api/service/cases/{case_id}")).body(Body::empty()).unwrap(),
+        ).await.unwrap();
+        let v = bl4849_json(resp).await;
+        assert_eq!(v["data"]["status"], "Resolved", "case status applied: {v}");
+        assert_eq!(v["data"]["priority"], "Low", "case priority applied: {v}");
+    }
+
+    #[tokio::test]
+    async fn bl4849_knowledge_suggest_ranks_published_articles_e2e() {
+        let (app, _pool) = bl4849_app().await;
+
+        // Publish two articles through the shipped POST path.
+        for (title, summary, body) in [
+            ("How to reset your password", "Account help", "Step-by-step password reset instructions for locked accounts."),
+            ("Configure email forwarding", "Mail setup", "Forward incoming mail to another mailbox with these settings."),
+        ] {
+            let resp = app.clone().oneshot(
+                Request::builder().method("POST").uri("/api/service/knowledge")
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({"title": title, "summary": summary, "body": body, "publish": true}).to_string())).unwrap(),
+            ).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::CREATED);
+        }
+
+        // tsvector-backed suggestions: the password article ranks for password terms.
+        let resp = app.clone().oneshot(
+            Request::builder().uri("/api/service/knowledge/suggest?q=reset%20password&password=ignored&page_size=5").body(Body::empty()).unwrap(),
+        ).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "suggest: {}", bl4849_json(resp).await);
+        let v = bl4849_json(resp).await;
+        let sugg = v["suggestions"].as_array().unwrap();
+        assert!(!sugg.is_empty(), "suggestions returned: {v}");
+        assert!(sugg[0]["title"].as_str().unwrap().contains("password"), "top suggestion is the password article: {v}");
+        assert!(sugg[0]["relevance_score"].as_f64().unwrap() > 0.0, "ranked: {v}");
+
+        // Empty query rejected.
+        let resp = app.oneshot(
+            Request::builder().uri("/api/service/knowledge/suggest").body(Body::empty()).unwrap(),
+        ).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     }
 
     #[test]

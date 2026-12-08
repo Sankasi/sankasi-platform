@@ -30,7 +30,11 @@ sankasi-hr = { path = "../hr" }
 sankasi-payroll-in = { path = "../payroll-in" }
 sankasi-projects = { path = "../projects" }
 sankasi-dashboards = { path = "../dashboards" }
+sankasi-analytics-store = { path = "../analytics-store" }
+sankasi-mdg = { path = "../mdg" }
 sankasi-audit = { path = "../audit" }
+sankasi-flow = { path = "../flow" }
+sankasi-knowledge = { path = "../knowledge" }
 sankasi-grc-sod = { path = "../grc-sod" }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -43,6 +47,7 @@ rust_decimal = { workspace = true }
 
 
 [dev-dependencies]
+sankasi-db = { path = "../db" }
 rand = "0.8"
 tower = { version = "0.4", features = ["util"] }
 rust_decimal_macros = "1"

@@ -7,6 +7,7 @@
 // BL4685: Row #77 — content moderation (flagging, approval)
 pub mod bl4685_moderation;
 pub mod bl4828_sso;
+pub mod bl4851_community;
 pub use bl4685_moderation::*;
 
 use chrono::{DateTime, Utc};
@@ -276,6 +277,9 @@ CREATE TABLE IF NOT EXISTS portal_page_layout (
 /// Set up all portal tables. Idempotent.
 pub async fn setup_portal_schema(pool: &PgPool) -> Result<()> {
     sqlx::raw_sql(PORTAL_SCHEMA_SQL).execute(pool).await?;
+    // BL4851: community moderation (row 77) and community SSO (row 78) tables
+    // ship as part of the portal schema so every portal deployment gets them.
+    bl4851_community::setup_community_schema(pool).await?;
     tracing::info!("portal schema created/verified");
     Ok(())
 }

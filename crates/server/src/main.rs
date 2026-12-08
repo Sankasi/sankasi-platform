@@ -62,6 +62,8 @@ pub mod cpq_api;
 
 /// BL4783: admin and security endpoints (users, profiles, SoD, audit, tenant settings).
 pub mod admin_api;
+/// BL4857: HTTP API for the analytics crates (analytics-store, dashboards, mdg).
+pub mod analytics_api;
 /// BL4784: home dashboards — role-based KPI tiles and per-user saved layouts.
 pub mod dashboards_api;
 
@@ -233,7 +235,11 @@ async fn main() {
         .merge(cpq_api::router(cpq_api::CpqState::new(pool.clone())))
         .merge(dashboards_api::router(dash))
         .merge(admin_api::router(admin_api::AdminState::new(pool.clone())))
-        .merge(hr_api::router(hr_api::HrState::new(pool.clone())));
+        .merge(hr_api::router(hr_api::HrState::new(pool.clone())))
+        // BL4857: analytics-store / dashboards / mdg HTTP surface.
+        .merge(analytics_api::router(analytics_api::AnalyticsState::new(
+            pool.clone(),
+        )));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     eprintln!("sankasi-server listening on {addr}");
